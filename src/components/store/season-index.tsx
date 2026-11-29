@@ -85,11 +85,11 @@ export function SeasonIndex({ title, subtitle, items }: { title: string; subtitl
                     onFocus={() => setActive(i)}
                     className="group grid grid-cols-[3rem_1fr_auto] items-center gap-4 py-5 outline-none"
                   >
-                    <span className={cn("font-serif text-[15px] transition-colors", on ? "text-gold-dark" : "text-muted")}>{pad(i)}</span>
+                    <span className={cn("font-serif text-[15px] transition-colors", on ? "text-gold-dark" : "text-charcoal/65")}>{pad(i)}</span>
                     <span>
-                      <span className={cn("block font-serif text-[32px] leading-tight transition-colors xl:text-[38px]", on ? "text-charcoal" : "text-charcoal/40 group-hover:text-charcoal/70")}>{s.title}</span>
+                      <span className={cn("block font-serif text-[32px] leading-tight transition-colors xl:text-[38px]", on ? "text-charcoal" : "text-charcoal/65 group-hover:text-charcoal")}>{s.title}</span>
                       {s.eyebrow && (
-                        <span className={cn("mt-1 block text-[11px] font-medium uppercase tracking-[0.24em] transition-colors", on ? "text-gold-dark" : "text-muted/70")}>{s.eyebrow}</span>
+                        <span className={cn("mt-1 block text-[11px] font-medium uppercase tracking-[0.24em] transition-colors", on ? "text-gold-dark" : "text-muted")}>{s.eyebrow}</span>
                       )}
                     </span>
                     <span className={cn("flex h-11 w-11 items-center justify-center rounded-full border transition-all duration-300", on ? "border-charcoal bg-charcoal text-ivory" : "border-charcoal/20 text-charcoal/50")} aria-hidden>

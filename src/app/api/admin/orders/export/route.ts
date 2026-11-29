@@ -4,7 +4,7 @@ import { PERMISSIONS } from "@/lib/auth/permissions";
 import { adminOrderWhere } from "@/lib/services/admin-orders";
 import { csvResponse, toCsv } from "@/lib/csv";
 import { filsToDecimalString } from "@/lib/money";
-import { emirateLabel } from "@/lib/constants";
+import { deliveryRegionLabel, countryName, emirateLabel } from "@/lib/constants";
 
 /** GET /api/admin/orders/export — CSV of orders matching the same filters as the list */
 export const GET = handler(async (req) => {
@@ -12,7 +12,7 @@ export const GET = handler(async (req) => {
   const where = adminOrderWhere(new URL(req.url).searchParams);
   const orders = await prisma.order.findMany({ where, include: { items: true, shipment: true }, orderBy: { createdAt: "desc" }, take: 20000 });
   const csv = toCsv(
-    ["order_number", "date", "status", "payment_method", "payment_status", "customer", "email", "phone", "emirate", "city", "area", "items", "subtotal_aed", "discount_aed", "shipping_aed", "cod_fee_aed", "vat_aed", "total_aed", "coupon", "courier", "tracking"],
+    ["order_number", "date", "status", "payment_method", "payment_status", "customer", "email", "phone", "country", "emirate_or_region", "postal_code", "city", "area", "items", "subtotal_aed", "discount_aed", "shipping_aed", "cod_fee_aed", "vat_aed", "total_aed", "coupon", "courier", "tracking"],
     orders.map((o) => [
       o.orderNumber,
       o.createdAt,
@@ -22,7 +22,9 @@ export const GET = handler(async (req) => {
       o.fullName,
       o.email,
       o.phone,
-      emirateLabel(o.emirate),
+      countryName(o.country),
+      deliveryRegionLabel(o),
+      o.postalCode ?? "",
       o.city,
       o.area,
       o.items.map((i) => `${i.quantity}x ${i.sku}`).join("; "),

@@ -114,10 +114,10 @@ export async function getCartItems() {
   };
 }
 
-export async function getCartView(opts: { emirate?: EmirateValue | null; paymentMethod?: "COD" | "STRIPE"; email?: string | null } = {}) {
+export async function getCartView(opts: { emirate?: EmirateValue | null; country?: string | null; paymentMethod?: "COD" | "STRIPE" | "INVOICE"; email?: string | null } = {}) {
   const user = await getCustomer();
   const { items, couponCode } = await getCartItems();
-  const quote = await buildQuote({ items, couponCode, emirate: opts.emirate, paymentMethod: opts.paymentMethod, email: opts.email ?? user?.email, userId: user?.id });
+  const quote = await buildQuote({ items, couponCode, emirate: opts.emirate, country: opts.country, paymentMethod: opts.paymentMethod, email: opts.email ?? user?.email, userId: user?.id });
   return { ...quote, itemCount: quote.lines.reduce((n, l) => n + l.quantity, 0) };
 }
 export type CartView = Awaited<ReturnType<typeof getCartView>>;

@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db";
 import { adminOrderWhere } from "@/lib/services/admin-orders";
 import { formatAED } from "@/lib/money";
 import { formatDateTime } from "@/lib/utils";
-import { EMIRATES, ORDER_STATUSES, ORDER_STATUS_LABELS, emirateLabel } from "@/lib/constants";
+import { deliveryRegionLabel, EMIRATES, ORDER_STATUSES, ORDER_STATUS_LABELS, emirateLabel } from "@/lib/constants";
 import { AdminPagination, adminBtnOutline, adminInput, NoAccess, PageHeader, StatusBadge, Table } from "@/components/admin/ui";
 
 export const metadata = { title: "Orders" };
@@ -64,7 +64,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: SP })
               <p className="text-[11px] text-muted">{formatDateTime(o.createdAt)}</p>
             </td>
             <td className="px-4 py-3">{o.fullName}<p className="text-[11px] text-muted">{o.phone}</p></td>
-            <td className="px-4 py-3">{emirateLabel(o.emirate)}</td>
+            <td className="px-4 py-3">{deliveryRegionLabel(o)}</td>
             <td className="px-4 py-3">{o._count.items}</td>
             <td className="px-4 py-3"><StatusBadge status={o.status} /></td>
             <td className="px-4 py-3 text-[12px]">{o.paymentMethod === "COD" ? "COD" : "Card"} · <StatusBadge status={o.paymentStatus} /></td>

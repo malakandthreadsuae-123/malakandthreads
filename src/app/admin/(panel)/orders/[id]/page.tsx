@@ -8,10 +8,10 @@ import { prisma } from "@/lib/db";
 import { TRANSITIONS } from "@/lib/services/orders";
 import { formatAED } from "@/lib/money";
 import { formatDateTime } from "@/lib/utils";
-import { emirateLabel, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, type OrderStatusValue } from "@/lib/constants";
+import { isHomeCountry, countryName, deliveryCityLine, emirateLabel, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, type OrderStatusValue } from "@/lib/constants";
 import { whatsappLink } from "@/lib/whatsapp";
 import { adminBtnOutline, Card, NoAccess, PageHeader, StatusBadge } from "@/components/admin/ui";
-import { CodPaymentButtons, OrderNoteForm, OrderStatusForm } from "@/components/admin/order-actions";
+import { CodPaymentButtons, IntlShippingFeeForm, OrderNoteForm, OrderStatusForm } from "@/components/admin/order-actions";
 import { WhatsAppIcon } from "@/components/ui/icons";
 import { CenturyShipmentPanel, type CenturyPanelShipment } from "@/components/admin/century-shipment";
 import { centuryConfig } from "@/lib/courier/century";
@@ -33,12 +33,15 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
   const onlinePending = o.paymentMethod === "STRIPE" && o.paymentStatus !== "PAID";
   const allowed = onlinePending ? TRANSITIONS[status].filter((s) => s === "CANCELLED") : TRANSITIONS[status].filter((s) => s !== "REFUNDED" || o.paymentStatus === "PAID");
   const waPhone = o.phone.replace(/[^0-9]/g, "");
+  const international = !isHomeCountry(o.country);
 
   // ── Century Express courier panel (all secrets stay server-side; only display data is passed down) ──
   const cfg = centuryConfig();
   const sh = o.shipment;
   const isCentury = sh?.provider === CENTURY;
-  const courierEligible = !COURIER_ELIGIBLE_STATUSES.includes(status)
+  const courierEligible = international
+    ? { ok: false, reason: "International order — Century Express delivers inside the UAE only. Arrange international shipping separately and add the tracking details under Update order." }
+    : !COURIER_ELIGIBLE_STATUSES.includes(status)
     ? { ok: false, reason: status === "PENDING" ? "Confirm the order before booking a courier." : `Orders that are ${ORDER_STATUS_LABELS[status].toLowerCase()} cannot be booked with the courier.` }
     : onlinePending
       ? { ok: false, reason: "Online payment has not been confirmed for this order." }
@@ -61,7 +64,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
         manualTrackingNumber: !isCentury && sh.trackingNumber ? sh.trackingNumber : null,
       }
     : null;
-  const defaults = (await bookingDefaults(o.id)) ?? { weightKg: null, city: emirateLabel(o.emirate), specialInstruction: "", codDue: null };
+  const defaults = (await bookingDefaults(o.id)) ?? { weightKg: null, city: o.emirate ? emirateLabel(o.emirate) : o.city, specialInstruction: "", codDue: null };
 
   return (
     <div>
@@ -81,7 +84,13 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
         <span>{PAYMENT_METHOD_LABELS[o.paymentMethod]}</span>
         <StatusBadge status={o.paymentStatus} />
         {o.couponCode && <span className="rounded bg-sand px-2 py-0.5">Coupon {o.couponCode}</span>}
+        {international && <span className="rounded bg-[#eef0ff] px-2 py-0.5 font-medium text-[#3b3f9e]">International · {countryName(o.country)}</span>}
       </div>
+      {international && o.shippingPending && !["CANCELLED", "REFUNDED"].includes(o.status) && (
+        <p className="mb-6 rounded border border-warning/30 bg-[#fff9ec] p-3 text-[13px]">
+          International order: confirm the delivery fee (Payment card → right), then send the customer the final total and how to pay. Record the payment once it arrives.
+        </p>
+      )}
       {onlinePending && status === "PENDING" && (
         <p className="mb-6 rounded border border-warning/30 bg-[#fff9ec] p-3 text-[13px]">Awaiting verified online payment. This order cannot be processed until Stripe confirms payment. Unpaid sessions expire automatically and release stock.</p>
       )}
@@ -103,7 +112,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
             <dl className="mt-3 space-y-1 border-t border-line pt-3 text-[13.5px]">
               <div className="flex justify-between"><dt>Subtotal</dt><dd>{formatAED(o.subtotal)}</dd></div>
               {o.discountTotal > 0 && <div className="flex justify-between"><dt>Discount</dt><dd>−{formatAED(o.discountTotal)}</dd></div>}
-              <div className="flex justify-between"><dt>Delivery</dt><dd>{formatAED(o.shippingFee)}</dd></div>
+              <div className="flex justify-between"><dt>Delivery{international ? " (international)" : ""}</dt><dd>{o.shippingPending ? <span className="text-warning">To be confirmed</span> : formatAED(o.shippingFee)}</dd></div>
               {o.codFee > 0 && <div className="flex justify-between"><dt>COD fee</dt><dd>{formatAED(o.codFee)}</dd></div>}
               <div className="flex justify-between text-muted"><dt>VAT {o.vatRateBps / 100}% {o.vatInclusive ? "(incl.)" : ""}</dt><dd>{formatAED(o.vatAmount)}</dd></div>
               <div className="flex justify-between text-[16px] font-semibold"><dt>Total</dt><dd>{formatAED(o.total)}</dd></div>
@@ -170,7 +179,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
             <address className="text-[13.5px] not-italic">
               {o.building}{o.apartment ? `, ${o.apartment}` : ""}<br />
               {o.street}, {o.area}<br />
-              {o.city}, {emirateLabel(o.emirate)}<br />
+              {deliveryCityLine(o)}<br />
               {o.landmark && <>Landmark: {o.landmark}<br /></>}
             </address>
             {o.deliveryInstructions && <p className="mt-2 rounded bg-sand/50 p-2 text-[13px]">“{o.deliveryInstructions}”</p>}
@@ -179,13 +188,18 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
             <ul className="space-y-2 text-[13px]">
               {o.payments.map((p) => (
                 <li key={p.id} className="flex justify-between gap-2">
-                  <span>{p.provider} · {formatAED(p.amount)}{p.providerRef ? <span className="block break-all text-[11px] text-muted">{p.providerRef}</span> : null}</span>
+                  <span>{PAYMENT_METHOD_LABELS[p.provider] ?? p.provider} · {formatAED(p.amount)}{p.providerRef ? <span className="block break-all text-[11px] text-muted">{p.providerRef}</span> : null}</span>
                   <StatusBadge status={p.status} />
                 </li>
               ))}
             </ul>
-            {canWrite && o.paymentMethod === "COD" && !["CANCELLED", "REFUNDED"].includes(o.status) && (
-              <div className="mt-3"><CodPaymentButtons orderId={o.id} paymentStatus={o.paymentStatus} /></div>
+            {canWrite && international && !["CANCELLED", "REFUNDED"].includes(o.status) && (
+              <div className="mt-4 border-t border-line pt-4">
+                <IntlShippingFeeForm orderId={o.id} current={o.shippingFee} pending={o.shippingPending} locked={o.paymentStatus === "PAID"} />
+              </div>
+            )}
+            {canWrite && (o.paymentMethod === "COD" || o.paymentMethod === "INVOICE") && !["CANCELLED", "REFUNDED"].includes(o.status) && (
+              <div className="mt-3"><CodPaymentButtons orderId={o.id} paymentStatus={o.paymentStatus} method={o.paymentMethod} /></div>
             )}
             {o.paymentMethod === "STRIPE" && <p className="mt-3 text-[12px] text-muted">Card payments are confirmed only by verified Stripe events and cannot be edited manually.</p>}
           </Card>

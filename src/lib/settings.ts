@@ -62,14 +62,14 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   codFee: 0,
   codMaxOrder: 0,
   stripeEnabled: true,
-  announcement: "Delivery charges 17 dirham across UAE (charges may vary according to your location) · Cash on Delivery available",
+  announcement: "Delivery charges 17 dirham across UAE (charges may vary according to your location) · Worldwide delivery available · Cash on Delivery available in the UAE",
   announcementEnabled: true,
   social: { instagram: "https://www.instagram.com/malakandthreadsuae", facebook: "https://www.facebook.com/share/1JXZEFZCpf/", tiktok: "https://www.tiktok.com/@malakandthreadsuae", youtube: "", pinterest: "" },
   seo: {
     defaultTitle: "MALAKAND THREADS | Premium Women's Fashion Online in the UAE",
     titleTemplate: "%s | MALAKAND THREADS",
     defaultDescription:
-      "Shop women's dresses, premium shawls and fashion bags online in the UAE. Curated collections, prices in AED, Cash on Delivery and AED 17 delivery across the UAE.",
+      "Shop women's dresses, premium shawls and fashion bags online in the UAE. Curated collections, prices in AED, Cash on Delivery and AED 17 delivery across the UAE, plus worldwide delivery.",
     ogImage: "/brand/og-image.jpg",
     keywords: "women's dresses UAE, shawls UAE, fashion bags UAE, women's fashion online UAE",
   },

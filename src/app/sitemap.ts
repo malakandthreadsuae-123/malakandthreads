@@ -8,7 +8,7 @@ export const revalidate = 3600;
 
 /**
  * XML sitemap: only canonical, indexable URLs (no filtered/sorted listing URLs,
- * no account/cart/checkout/search pages, no empty brand pages).
+ * no account/cart/checkout/search pages).
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
@@ -31,7 +31,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         select: { slug: true, updatedAt: true, images: { select: { url: true }, orderBy: { sortOrder: "asc" }, take: 3 } },
       }),
       prisma.category.findMany({ where: { isActive: true }, select: { slug: true, updatedAt: true } }),
-      prisma.brand.findMany({ where: { isActive: true, products: { some: { status: "ACTIVE" } } }, select: { slug: true, updatedAt: true } }),
+      prisma.brand.findMany({ where: { isActive: true }, select: { slug: true, updatedAt: true } }),
       prisma.blogPost.findMany({ where: { ...publishedPostWhere(), canonicalUrl: null }, select: { slug: true, updatedAt: true, coverImage: true } }),
       prisma.page.findMany({ where: { isPublished: true }, select: { slug: true, updatedAt: true } }),
     ]);

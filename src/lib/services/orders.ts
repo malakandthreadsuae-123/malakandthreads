@@ -1,4 +1,5 @@
 import "server-only";
+import { isHomeCountry } from "@/lib/constants";
 import { randomBytes } from "node:crypto";
 import { prisma, type Tx } from "@/lib/db";
 import { ApiError } from "@/lib/api";
@@ -75,6 +76,7 @@ export async function createOrder(params: {
         items,
         couponCode: input.couponCode,
         emirate: input.emirate,
+        country: input.country,
         paymentMethod: input.paymentMethod,
         email: customerKey,
         userId,
@@ -117,7 +119,10 @@ export async function createOrder(params: {
           email: input.email,
           fullName: input.fullName,
           phone: input.phone,
+          country: input.country,
           emirate: input.emirate,
+          region: input.region,
+          postalCode: input.postalCode,
           city: input.city,
           area: input.area,
           street: input.street,
@@ -126,10 +131,11 @@ export async function createOrder(params: {
           landmark: input.landmark,
           deliveryInstructions: input.deliveryInstructions,
           paymentMethod: input.paymentMethod,
-          paymentStatus: input.paymentMethod === "COD" ? "UNPAID" : "PENDING",
+          paymentStatus: input.paymentMethod === "STRIPE" ? "PENDING" : "UNPAID",
           subtotal: quote.totals.subtotal,
           discountTotal: quote.totals.discount,
           shippingFee: quote.totals.shippingFee,
+          shippingPending: quote.shippingPending,
           codFee: quote.totals.codFee,
           vatRateBps: Math.round(quote.vatRatePercent * 100),
           vatInclusive: quote.vatInclusive,
@@ -157,10 +163,20 @@ export async function createOrder(params: {
             create: {
               provider: input.paymentMethod,
               amount: quote.totals.total,
-              status: input.paymentMethod === "COD" ? "UNPAID" : "PENDING",
+              status: input.paymentMethod === "STRIPE" ? "PENDING" : "UNPAID",
             },
           },
-          history: { create: { status: "PENDING", note: input.paymentMethod === "COD" ? "Order placed (Cash on Delivery)" : "Order placed — awaiting online payment" } },
+          history: {
+            create: {
+              status: "PENDING",
+              note:
+                input.paymentMethod === "COD"
+                  ? "Order placed (Cash on Delivery)"
+                  : input.paymentMethod === "INVOICE"
+                    ? "International order placed — delivery fee to be confirmed, payment after confirmation"
+                    : "Order placed — awaiting online payment",
+            },
+          },
         },
       });
 
@@ -178,7 +194,7 @@ export async function createOrder(params: {
         });
       }
 
-      if (userId && input.saveAddress) {
+      if (userId && input.saveAddress && input.emirate) {
         const count = await tx.userAddress.count({ where: { userId } });
         if (count < 10) {
           await tx.userAddress.create({
@@ -381,4 +397,30 @@ export async function markOnlinePaymentFailed(orderId: string, reason: string) {
   await updateOrderStatus(orderId, { status: "CANCELLED", note: `Online payment not completed (${reason})`, notifyCustomer: true }, { id: null });
   await prisma.order.update({ where: { id: orderId }, data: { paymentStatus: "FAILED" } });
   return true;
+}
+
+/**
+ * International orders: the store confirms the delivery fee after the order is placed.
+ * Sets the fee, recalculates VAT and the total exactly like checkout pricing, and updates the pending payment.
+ * Can be corrected until the order is paid.
+ */
+export async function setInternationalShippingFee(orderId: string, feeFils: number, actor: { id: string | null; name?: string }) {
+  if (!Number.isInteger(feeFils) || feeFils < 0 || feeFils > 10_000_00) throw new ApiError(422, "VALIDATION_ERROR", "Enter a valid delivery fee", { fee: "Enter a valid delivery fee" });
+  return prisma.$transaction(async (tx) => {
+    const o = await tx.order.findUnique({ where: { id: orderId } });
+    if (!o) throw new ApiError(404, "NOT_FOUND", "Order not found");
+    if (isHomeCountry(o.country)) throw new ApiError(409, "NOT_INTERNATIONAL", "This is a UAE order — its delivery fee is set automatically.");
+    if (["CANCELLED", "REFUNDED"].includes(o.status)) throw new ApiError(409, "CLOSED", "This order is closed");
+    if (o.paymentStatus === "PAID") throw new ApiError(409, "ALREADY_PAID", "This order is already paid — the delivery fee can no longer be changed.");
+    const base = o.subtotal - o.discountTotal + feeFils + o.codFee;
+    const rate = o.vatRateBps / 10000;
+    const vatAmount = o.vatInclusive ? Math.round(base - base / (1 + rate)) : Math.round(base * rate);
+    const total = o.vatInclusive ? base : base + vatAmount;
+    const updated = await tx.order.update({ where: { id: orderId }, data: { shippingFee: feeFils, shippingPending: false, vatAmount, total } });
+    await tx.payment.updateMany({ where: { orderId, provider: o.paymentMethod, status: { in: ["UNPAID", "PENDING"] } }, data: { amount: total } });
+    await tx.orderNote.create({
+      data: { orderId, userId: actor.id, authorName: actor.name ?? "Staff", note: `International delivery fee set to AED ${(feeFils / 100).toFixed(2)} — new total AED ${(total / 100).toFixed(2)}.` },
+    });
+    return updated;
+  });
 }

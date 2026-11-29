@@ -35,6 +35,8 @@ export type CartData = {
   vatRatePercent: number;
   vatInclusive: boolean;
   hasProblems: boolean;
+  /** International delivery: fee confirmed after ordering */
+  shippingPending?: boolean;
 };
 
 type StoreCtx = {

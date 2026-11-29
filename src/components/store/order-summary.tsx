@@ -80,7 +80,7 @@ export function TotalsTable({ cart, showShipping = true }: { cart: CartData; sho
       {showShipping && (
         <div className={row}>
           <dt>Delivery</dt>
-          <dd className="tabular-nums">{t.shippingFee === 0 ? "Free" : formatAED(t.shippingFee)}</dd>
+          <dd className="text-right tabular-nums">{cart.shippingPending ? <span className="text-[13px] text-muted">Confirmed after ordering</span> : t.shippingFee === 0 ? "Free" : formatAED(t.shippingFee)}</dd>
         </div>
       )}
       {t.codFee > 0 && (
@@ -94,7 +94,7 @@ export function TotalsTable({ cart, showShipping = true }: { cart: CartData; sho
         <dd className="tabular-nums">{formatAED(t.vatAmount)}</dd>
       </div>
       <div className="mt-3 flex justify-between border-t border-line pt-4 text-[17px] font-medium">
-        <dt>Total</dt>
+        <dt>Total{cart.shippingPending ? <span className="block text-[12px] font-normal text-muted">excl. international delivery</span> : null}</dt>
         <dd className="tabular-nums">{formatAED(t.total)}</dd>
       </div>
     </dl>

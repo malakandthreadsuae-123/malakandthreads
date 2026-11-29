@@ -140,11 +140,19 @@ These terms are governed by the laws of the United Arab Emirates.`,
     seoDescription: "Delivery charges are AED 17 across the UAE (may vary by location). How we deliver MALAKAND THREADS orders to all seven emirates.",
     needsReview: true,
     showInFooter: true,
-    content: `We deliver to all seven emirates: Abu Dhabi, Dubai, Sharjah, Ajman, Umm Al Quwain, Ras Al Khaimah and Fujairah.
+    content: `We deliver across the UAE and worldwide.
+
+## UAE delivery
+
+We deliver to all seven emirates: Abu Dhabi, Dubai, Sharjah, Ajman, Umm Al Quwain, Ras Al Khaimah and Fujairah.
 
 ## Delivery fees
 
 Delivery charges are **AED 17** across the UAE (charges may vary according to your location). The exact delivery fee is always shown at checkout before you place your order.
+
+## International delivery
+
+We deliver across the globe. Choose your country at checkout and place your order — nothing is charged yet. International delivery fees depend on the destination and parcel, so we confirm the fee and your final total with you on WhatsApp or email, then share how to pay. Cash on Delivery is available in the UAE only. Delivery times vary by country and courier. Any customs duties or import taxes charged by your country are not included in our prices.
 
 ## Delivery times
 
@@ -152,7 +160,7 @@ Orders are usually dispatched after confirmation. Delivery time depends on your 
 
 ## Order tracking
 
-You will receive email updates when your order is confirmed, shipped and delivered. You can also track your order any time on our [Track Order](/track-order) page using your order number and email address.
+You will receive email updates when your order is confirmed, shipped and delivered. You can also track your order any time on our [Track Order](/track-order) page using your order number and your phone number or email.
 
 ## Cash on Delivery
 
@@ -263,7 +271,7 @@ Delivery is AED 17 across the UAE. Charges may vary according to your location �
 
 ## Do you deliver outside the UAE?
 
-Yes, we accept international deliveries across the globe. Message us on WhatsApp with your country and the items you would like, and we will confirm the delivery charges for you.
+Yes — we deliver across the globe. Choose your country at checkout and place your order; nothing is charged yet. We will confirm the international delivery fee and your final total with you, then share how to pay. You can also message us on WhatsApp.
 
 ## Do you sell wholesale?
 

@@ -18,17 +18,14 @@ export async function generateMetadata({ params, searchParams }: Props) {
   const { slug } = await params;
   const b = await getBrand(slug);
   if (!b) notFound();
-  const count = await prisma.product.count({ where: { brandId: b.id, status: "ACTIVE" } });
-  const meta = listingMetadata({
+  // Brand pages are indexable landing pages (unique description, notice and collections) even before products arrive.
+  return listingMetadata({
     title: b.seoTitle || `${b.name} Collection UAE`,
     description: b.seoDescription || `Shop ${b.name} label women's fashion at MALAKAND THREADS in the UAE.`,
     path: `/brands/${b.slug}`,
     sp: await searchParams,
     image: b.image || b.logo,
   });
-  // An empty brand page is thin content — keep it out of the index until products are added.
-  if (count === 0) meta.robots = { index: false, follow: true };
-  return meta;
 }
 
 export default async function BrandPage({ params, searchParams }: Props) {

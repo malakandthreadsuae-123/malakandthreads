@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { ApiError } from "@/lib/api";
 import { Prisma } from "@/generated/prisma/client";
-import { emirateLabel, type OrderStatusValue } from "@/lib/constants";
+import { isHomeCountry, emirateLabel, type OrderStatusValue } from "@/lib/constants";
 import {
   addCenturyConsignment,
   centuryConfig,
@@ -52,7 +52,7 @@ export function buildConsignmentRequest(order: OrderForBooking, input: CenturyBo
     order.street,
     order.area,
     order.city,
-    order.city?.trim().toLowerCase() === emirateLabel(order.emirate).toLowerCase() ? "" : emirateLabel(order.emirate),
+    !order.emirate || order.city?.trim().toLowerCase() === emirateLabel(order.emirate).toLowerCase() ? "" : emirateLabel(order.emirate),
     order.landmark ? `Landmark: ${order.landmark}` : "",
   ]
     .map((s) => (s ?? "").trim())
@@ -84,7 +84,7 @@ export async function bookingDefaults(orderId: string) {
   const weights = o.items.map((i) => (i.product?.weightGrams ? i.product.weightGrams * i.quantity : null));
   const weightKg = weights.length && weights.every((w) => w !== null) ? Math.max(0.1, (weights as number[]).reduce((a, b) => a + b, 0) / 1000) : null;
   const codDue = o.paymentMethod === "COD" && o.paymentStatus !== "PAID" ? o.total / 100 : null;
-  return { weightKg, city: emirateLabel(o.emirate), specialInstruction: o.deliveryInstructions ?? "", codDue };
+  return { weightKg, city: o.emirate ? emirateLabel(o.emirate) : o.city, specialInstruction: o.deliveryInstructions ?? "", codDue };
 }
 
 function errorText(e: unknown) {
@@ -102,6 +102,8 @@ export async function bookCenturyShipment(orderId: string, rawInput: unknown, ac
 
   const order = await prisma.order.findUnique({ where: { id: orderId }, include: { shipment: true } });
   if (!order) throw new ApiError(404, "NOT_FOUND", "Order not found");
+  if (!isHomeCountry(order.country))
+    throw new ApiError(409, "NOT_ELIGIBLE", "Century Express booking is for deliveries inside the UAE. Arrange international shipping separately.");
   if (!COURIER_ELIGIBLE_STATUSES.includes(order.status as OrderStatusValue))
     throw new ApiError(409, "NOT_ELIGIBLE", "Only confirmed, processing, packed or shipped orders can be booked with the courier. Confirm the order first.");
   if (order.paymentMethod === "STRIPE" && order.paymentStatus !== "PAID")

@@ -12,7 +12,7 @@ import { BrandName } from "@/components/store/brand-name";
 /** Compact trust strip directly under the hero — answers "can I trust / how do I pay" instantly. */
 export function TrustStrip({ freeThreshold, returnsDays, cod }: { freeThreshold: number; returnsDays: number; cod: boolean }) {
   const items = [
-    { Icon: Truck, title: freeThreshold > 0 ? `Free delivery over ${formatAED(freeThreshold).replace(".00", "")}` : "AED 17 delivery across the UAE", text: "Charges may vary according to your location" },
+    { Icon: Truck, title: freeThreshold > 0 ? `Free delivery over ${formatAED(freeThreshold).replace(".00", "")}` : "UAE & worldwide delivery", text: "AED 17 across the UAE · international fee confirmed after ordering. Charges may vary according to your location" },
     { Icon: Banknote, title: cod ? "Cash on Delivery" : "Secure payment", text: "Or pay by card" },
     { Icon: RotateCcw, title: `${returnsDays}-day returns`, text: "Simple & hassle-free" },
     { Icon: MessageCircle, title: "WhatsApp styling help", text: "Real people, quick replies" },

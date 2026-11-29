@@ -1,6 +1,6 @@
 import { formatAED } from "@/lib/money";
 import { absoluteUrl } from "@/lib/utils";
-import { emirateLabel, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, type OrderStatusValue } from "@/lib/constants";
+import { deliveryCityLine, emirateLabel, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, type OrderStatusValue } from "@/lib/constants";
 
 const esc = (s: string | null | undefined) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -32,7 +32,10 @@ export type OrderEmailData = {
   fullName: string;
   email: string;
   phone: string;
-  emirate: string;
+  emirate: string | null;
+  country: string;
+  region: string | null;
+  postalCode: string | null;
   city: string;
   area: string;
   street: string;
@@ -44,6 +47,7 @@ export type OrderEmailData = {
   subtotal: number;
   discountTotal: number;
   shippingFee: number;
+  shippingPending?: boolean;
   codFee: number;
   vatAmount: number;
   vatInclusive: boolean;
@@ -69,11 +73,11 @@ function orderTable(o: OrderEmailData) {
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0">${rows}
 ${line("Subtotal", formatAED(o.subtotal))}
 ${o.discountTotal ? line("Discount", "−" + formatAED(o.discountTotal)) : ""}
-${line("Delivery", o.shippingFee ? formatAED(o.shippingFee) : "Free")}
+${line("Delivery", o.shippingPending ? "To be confirmed" : o.shippingFee ? formatAED(o.shippingFee) : "Free")}
 ${o.codFee ? line("COD fee", formatAED(o.codFee)) : ""}
 ${line(o.vatInclusive ? "VAT included" : "VAT", formatAED(o.vatAmount))}
 ${line("Total", formatAED(o.total), true)}</table>
-<p style="font-size:13px;color:#555;margin:16px 0 0"><strong>Delivery to:</strong> ${esc(o.fullName)}, ${esc(o.building)}${o.apartment ? ", " + esc(o.apartment) : ""}, ${esc(o.street)}, ${esc(o.area)}, ${esc(o.city)}, ${esc(emirateLabel(o.emirate))} · ${esc(o.phone)}<br>
+<p style="font-size:13px;color:#555;margin:16px 0 0"><strong>Delivery to:</strong> ${esc(o.fullName)}, ${esc(o.building)}${o.apartment ? ", " + esc(o.apartment) : ""}, ${esc(o.street)}${o.area ? ", " + esc(o.area) : ""}, ${esc(deliveryCityLine(o))} · ${esc(o.phone)}<br>
 <strong>Payment:</strong> ${esc(PAYMENT_METHOD_LABELS[o.paymentMethod] ?? o.paymentMethod)}</p>`;
 }
 
@@ -130,12 +134,13 @@ export function passwordResetEmail(to: string, name: string, resetUrl: string) {
 
 export function orderConfirmationEmail(o: OrderEmailData) {
   const cod = o.paymentMethod === "COD";
+  const intl = o.paymentMethod === "INVOICE";
   return build(
     cod ? "order_cod" : "order_confirmation",
     o.email,
     `Order ${o.orderNumber} received — thank you`,
     `${h1("Thank you for your order")}<p>Hi ${esc(o.fullName)}, we have received your order <strong>${esc(o.orderNumber)}</strong>.</p>
-${cod ? `<p>You chose <strong>Cash on Delivery</strong>. Please keep <strong>${formatAED(o.total)}</strong> ready for the courier. Our team may contact you on ${esc(o.phone)} to confirm your order before dispatch.</p>` : `<p>We will start preparing your order as soon as your payment is confirmed.</p>`}
+${intl ? `<p>Thank you for your international order. <strong>Nothing has been charged yet.</strong> We will contact you on ${esc(o.phone)} or by email with the international delivery fee and your final total, then share how to pay.</p>` : cod ? `<p>You chose <strong>Cash on Delivery</strong>. Please keep <strong>${formatAED(o.total)}</strong> ready for the courier. Our team may contact you on ${esc(o.phone)} to confirm your order before dispatch.</p>` : `<p>We will start preparing your order as soon as your payment is confirmed.</p>`}
 ${orderTable(o)}${button(orderLink(o), "View & track order")}`,
     `Order ${o.orderNumber} received`,
   );

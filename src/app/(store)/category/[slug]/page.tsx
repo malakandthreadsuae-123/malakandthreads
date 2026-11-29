@@ -23,7 +23,7 @@ export async function generateMetadata({ params, searchParams }: Props) {
   if (!c) notFound();
   return listingMetadata({
     title: c.seoTitle || `${c.name} Online in the UAE`,
-    description: c.seoDescription || c.description || `Shop ${c.name} online at MALAKAND THREADS. Prices in AED with Cash on Delivery across the UAE.`,
+    description: c.seoDescription || c.description || `Shop ${c.name} online at MALAKAND THREADS. Prices in AED, Cash on Delivery in the UAE and worldwide delivery.`,
     path: `/category/${c.slug}`,
     sp: await searchParams,
     image: c.image,

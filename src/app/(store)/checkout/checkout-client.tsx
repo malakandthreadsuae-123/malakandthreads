@@ -4,19 +4,19 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Banknote, CreditCard, Lock, ShoppingBag, UserRound } from "lucide-react";
+import { Banknote, CreditCard, Globe2, Lock, ShoppingBag, UserRound } from "lucide-react";
 import { api, ClientApiError } from "@/lib/client-api";
 import { useStore, type CartData } from "@/components/providers/store";
 import { CouponBox, TotalsTable } from "@/components/store/order-summary";
 import { EmptyState, Logo } from "@/components/ui/primitives";
-import { EMIRATES } from "@/lib/constants";
+import { COUNTRIES, EMIRATES, HOME_COUNTRY } from "@/lib/constants";
 import { formatAED } from "@/lib/money";
 import type { PublicSettings } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 
 type Address = { id: string; label: string | null; fullName: string; phone: string; emirate: string; city: string; area: string; street: string; building: string; apartment: string | null; landmark: string | null; isDefault: boolean };
 
-const EMPTY = { email: "", fullName: "", phone: "", emirate: "", city: "", area: "", street: "", building: "", apartment: "", landmark: "", deliveryInstructions: "" };
+const EMPTY = { email: "", fullName: "", phone: "", country: HOME_COUNTRY as string, emirate: "", region: "", postalCode: "", city: "", area: "", street: "", building: "", apartment: "", landmark: "", deliveryInstructions: "" };
 type Form = typeof EMPTY;
 
 function Field({ id, label, value, onChange, error, required, type = "text", autoComplete, inputMode, placeholder, maxLength = 160, half }: { id: keyof Form; label: string; value: string; onChange: (v: string) => void; error?: string; required?: boolean; type?: string; autoComplete?: string; inputMode?: "tel" | "email" | "text"; placeholder?: string; maxLength?: number; half?: boolean }) {
@@ -46,7 +46,10 @@ export function CheckoutClient({ user, addresses, settings }: { user: { name: st
     phone: def?.phone ?? user?.phone ?? "",
     ...(def ? { emirate: def.emirate, city: def.city, area: def.area, street: def.street, building: def.building, apartment: def.apartment ?? "", landmark: def.landmark ?? "" } : {}),
   });
-  const [paymentMethod, setPaymentMethod] = useState<"COD" | "STRIPE">(settings.codEnabled ? "COD" : "STRIPE");
+  const [paymentMethod, setPaymentMethod] = useState<"COD" | "STRIPE" | "INVOICE">(settings.codEnabled ? "COD" : "STRIPE");
+  const international = form.country !== HOME_COUNTRY;
+  // International orders are always "pay after confirmation"; switching back to the UAE restores the usual default.
+  const effectivePayment: "COD" | "STRIPE" | "INVOICE" = international ? "INVOICE" : paymentMethod === "INVOICE" ? (settings.codEnabled ? "COD" : "STRIPE") : paymentMethod;
   const [saveAddress, setSaveAddress] = useState(Boolean(user && !addresses.length));
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -58,8 +61,8 @@ export function CheckoutClient({ user, addresses, settings }: { user: { name: st
 
   // Re-quote whenever the emirate, payment method or bag (incl. coupon) changes — totals always come from the server.
   useEffect(() => {
-    const params = new URLSearchParams({ paymentMethod });
-    if (form.emirate) params.set("emirate", form.emirate);
+    const params = new URLSearchParams({ paymentMethod: effectivePayment, country: form.country });
+    if (form.emirate && !international) params.set("emirate", form.emirate);
     let alive = true;
     api<CartData>(`/api/cart?${params}`)
       .then((q) => alive && setQuote(q))
@@ -67,7 +70,7 @@ export function CheckoutClient({ user, addresses, settings }: { user: { name: st
     return () => {
       alive = false;
     };
-  }, [form.emirate, paymentMethod, storeCart]);
+  }, [form.emirate, form.country, international, effectivePayment, storeCart]);
 
   const cart = quote ?? storeCart;
   if (cart && !cart.lines.length && !submitting) {
@@ -85,9 +88,9 @@ export function CheckoutClient({ user, addresses, settings }: { user: { name: st
     setSubmitting(true);
     try {
       const res = await api<{ orderNumber: string; accessToken: string; redirectUrl: string }>("/api/checkout", {
-        body: { ...form, paymentMethod, saveAddress, acceptTerms, couponCode: cart?.coupon && !cart.coupon.error ? cart.coupon.code : null },
+        body: { ...form, emirate: international ? null : form.emirate || null, paymentMethod: effectivePayment, saveAddress: international ? false : saveAddress, acceptTerms, couponCode: cart?.coupon && !cart.coupon.error ? cart.coupon.code : null },
       });
-      if (paymentMethod === "STRIPE") window.location.assign(res.redirectUrl);
+      if (effectivePayment === "STRIPE") window.location.assign(res.redirectUrl);
       else {
         await refreshCart();
         router.push(res.redirectUrl.replace(/^https?:\/\/[^/]+/, ""));
@@ -144,7 +147,7 @@ export function CheckoutClient({ user, addresses, settings }: { user: { name: st
             <h2 id="co-contact" className="mb-5 text-2xl">Your details</h2>
             <div className="grid gap-5 sm:grid-cols-2">
               <Field id="fullName" label="Full name" autoComplete="name" required value={form.fullName} onChange={set("fullName")} error={errors.fullName} maxLength={120} half />
-              <Field id="phone" label="UAE mobile number" type="tel" inputMode="tel" autoComplete="tel" placeholder="05X XXX XXXX" required value={form.phone} onChange={set("phone")} error={errors.phone} maxLength={20} half />
+              <Field id="phone" label={international ? "Phone (with country code)" : "UAE mobile number"} type="tel" inputMode="tel" autoComplete="tel" placeholder={international ? "+44 7700 900123" : "05X XXX XXXX"} required value={form.phone} onChange={set("phone")} error={errors.phone} maxLength={20} half />
               <div className="sm:col-span-2">
                 <Field id="email" label="Email" type="email" inputMode="email" autoComplete="email" required={Boolean(user)} value={form.email} onChange={set("email")} error={errors.email} placeholder={user ? undefined : "For your order confirmation"} />
                 {!user && <p className="mt-1.5 text-[12.5px] text-muted">Skip it if you like — you can track your order with your order number and phone number.</p>}
@@ -177,6 +180,31 @@ export function CheckoutClient({ user, addresses, settings }: { user: { name: st
             )}
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="sm:col-span-2">
+                <label htmlFor="co-country" className="label">
+                  Country <span aria-hidden className="text-danger">*</span>
+                </label>
+                <select id="co-country" required value={form.country} onChange={(e) => set("country")(e.target.value)} className="input" autoComplete="country">
+                  {COUNTRIES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                {errors.country && <p className="field-error">{errors.country}</p>}
+                {international && (
+                  <p className="mt-2 flex items-start gap-2 text-[13px] text-muted">
+                    <Globe2 className="mt-0.5 h-4 w-4 shrink-0 text-gold-dark" aria-hidden />
+                    We deliver worldwide. The international delivery fee depends on your country and parcel — we&rsquo;ll confirm it with you after you place the order, before you pay.
+                  </p>
+                )}
+              </div>
+              {international ? (
+                <>
+                  <Field id="region" label="State / province / region" autoComplete="address-level1" value={form.region} onChange={set("region")} error={errors.region} maxLength={120} half />
+                  <Field id="postalCode" label="Postal / ZIP code" autoComplete="postal-code" value={form.postalCode} onChange={set("postalCode")} error={errors.postalCode} maxLength={20} half />
+                </>
+              ) : (
+              <div className="sm:col-span-2">
                 <label htmlFor="co-emirate" className="label">
                   Emirate <span aria-hidden className="text-danger">*</span>
                 </label>
@@ -192,10 +220,11 @@ export function CheckoutClient({ user, addresses, settings }: { user: { name: st
                 </select>
                 {errors.emirate && <p className="field-error">{errors.emirate.includes("Invalid") ? "Please select your emirate" : errors.emirate}</p>}
               </div>
+              )}
               <Field id="city" label="City" autoComplete="address-level2" required value={form.city} onChange={set("city")} error={errors.city} maxLength={100} half />
-              <Field id="area" label="Area / community" required value={form.area} onChange={set("area")} error={errors.area} maxLength={120} half />
+              <Field id="area" label={international ? "Area / district" : "Area / community"} required={!international} value={form.area} onChange={set("area")} error={errors.area} maxLength={120} half />
               <Field id="street" label="Street" autoComplete="address-line1" required value={form.street} onChange={set("street")} error={errors.street} half />
-              <Field id="building" label="Building / villa" autoComplete="address-line2" required value={form.building} onChange={set("building")} error={errors.building} half />
+              <Field id="building" label={international ? "Building / house number" : "Building / villa"} autoComplete="address-line2" required value={form.building} onChange={set("building")} error={errors.building} half />
               <Field id="apartment" label="Apartment / floor" value={form.apartment} onChange={set("apartment")} error={errors.apartment} maxLength={60} half />
               <Field id="landmark" label="Nearest landmark" value={form.landmark} onChange={set("landmark")} error={errors.landmark} half />
               <div className="sm:col-span-2">
@@ -204,7 +233,7 @@ export function CheckoutClient({ user, addresses, settings }: { user: { name: st
                 </label>
                 <textarea id="co-deliveryInstructions" value={form.deliveryInstructions} onChange={(e) => set("deliveryInstructions")(e.target.value)} maxLength={500} className="input min-h-20" placeholder="e.g. Call on arrival, leave with security" />
               </div>
-              {user && (
+              {user && !international && (
                 <label className="flex items-center gap-3 text-[14px] sm:col-span-2">
                   <input type="checkbox" checked={saveAddress} onChange={(e) => setSaveAddress(e.target.checked)} className="h-4 w-4 accent-charcoal" />
                   Save this address to my account
@@ -216,7 +245,20 @@ export function CheckoutClient({ user, addresses, settings }: { user: { name: st
           <section aria-labelledby="co-payment" className={section}>
             <h2 id="co-payment" className="mb-5 text-2xl">Payment</h2>
             <div className="space-y-3" role="radiogroup" aria-labelledby="co-payment">
-              {settings.codEnabled && (
+              {international && (
+                <label className="flex items-start gap-4 border border-charcoal bg-white p-5">
+                  <input type="radio" name="pm" value="INVOICE" checked readOnly className="mt-1 h-4 w-4 accent-charcoal" />
+                  <span className="flex-1">
+                    <span className="flex items-center gap-2 font-medium">
+                      <Globe2 className="h-4 w-4 text-gold-dark" aria-hidden /> Pay after confirmation
+                    </span>
+                    <span className="mt-1 block text-[13px] text-muted">
+                      Place your order now — nothing is charged yet. We&rsquo;ll contact you on WhatsApp or email with the international delivery fee and the final total, then share how to pay.
+                    </span>
+                  </span>
+                </label>
+              )}
+              {!international && settings.codEnabled && (
                 <label className={cn("flex cursor-pointer items-start gap-4 border bg-white p-5 transition", paymentMethod === "COD" ? "border-charcoal" : "border-line")}>
                   <input type="radio" name="pm" value="COD" checked={paymentMethod === "COD"} onChange={() => setPaymentMethod("COD")} className="mt-1 h-4 w-4 accent-charcoal" />
                   <span className="flex-1">
@@ -227,7 +269,7 @@ export function CheckoutClient({ user, addresses, settings }: { user: { name: st
                   </span>
                 </label>
               )}
-              {settings.stripeEnabled && (
+              {!international && settings.stripeEnabled && (
                 <label className={cn("flex cursor-pointer items-start gap-4 border bg-white p-5 transition", paymentMethod === "STRIPE" ? "border-charcoal" : "border-line")}>
                   <input type="radio" name="pm" value="STRIPE" checked={paymentMethod === "STRIPE"} onChange={() => setPaymentMethod("STRIPE")} className="mt-1 h-4 w-4 accent-charcoal" />
                   <span className="flex-1">
@@ -238,7 +280,7 @@ export function CheckoutClient({ user, addresses, settings }: { user: { name: st
                   </span>
                 </label>
               )}
-              {!settings.codEnabled && !settings.stripeEnabled && <p className="text-danger">Ordering is temporarily unavailable. Please contact us on WhatsApp.</p>}
+              {!international && !settings.codEnabled && !settings.stripeEnabled && <p className="text-danger">Ordering is temporarily unavailable. Please contact us on WhatsApp.</p>}
             </div>
           </section>
 
@@ -294,10 +336,11 @@ export function CheckoutClient({ user, addresses, settings }: { user: { name: st
                 <CouponBox />
               </div>
               <TotalsTable cart={cart} />
-              {!form.emirate && <p className="mt-2 text-[12px] text-muted">Select your emirate to see the exact delivery fee.</p>}
+              {!international && !form.emirate && <p className="mt-2 text-[12px] text-muted">Select your emirate to see the exact delivery fee.</p>}
+              {international && <p className="mt-2 text-[12px] text-muted">International delivery fee is confirmed with you after ordering, before payment.</p>}
               {cart.shippingEstimate && <p className="mt-2 text-[12px] text-muted">Estimated delivery: {cart.shippingEstimate}</p>}
-              <button type="submit" disabled={submitting || cart.hasProblems || (!settings.codEnabled && !settings.stripeEnabled)} className="btn-primary mt-6 w-full">
-                {submitting ? "Placing order…" : paymentMethod === "STRIPE" ? `Pay ${formatAED(cart.totals.total)}` : `Place order · ${formatAED(cart.totals.total)}`}
+              <button type="submit" disabled={submitting || cart.hasProblems || (!international && !settings.codEnabled && !settings.stripeEnabled)} className="btn-primary mt-6 w-full">
+                {submitting ? "Placing order…" : effectivePayment === "STRIPE" ? `Pay ${formatAED(cart.totals.total)}` : international ? "Place order" : `Place order · ${formatAED(cart.totals.total)}`}
               </button>
               <p className="mt-3 text-center text-[12px] text-muted">Totals are verified securely on our server.</p>
             </>

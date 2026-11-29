@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import PDFDocument from "pdfkit";
 import { formatAED } from "./money";
-import { emirateLabel, PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS, ORDER_STATUS_LABELS, type OrderStatusValue } from "./constants";
+import { deliveryCityLine, emirateLabel, PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS, ORDER_STATUS_LABELS, type OrderStatusValue } from "./constants";
 import { formatDate } from "./utils";
 import type { SiteSettings } from "./settings";
 
@@ -16,7 +16,10 @@ type InvoiceOrder = {
   fullName: string;
   email: string;
   phone: string;
-  emirate: string;
+  emirate: string | null;
+  country: string;
+  region: string | null;
+  postalCode: string | null;
   city: string;
   area: string;
   street: string;
@@ -26,6 +29,7 @@ type InvoiceOrder = {
   subtotal: number;
   discountTotal: number;
   shippingFee: number;
+  shippingPending?: boolean;
   codFee: number;
   vatAmount: number;
   vatRateBps: number;
@@ -76,8 +80,8 @@ export function renderInvoicePdf(o: InvoiceOrder, s: SiteSettings): Promise<Buff
     const addr = [
       o.fullName,
       `${o.building}${o.apartment ? `, ${o.apartment}` : ""}`,
-      `${o.street}, ${o.area}`,
-      `${o.city}, ${emirateLabel(o.emirate)}, UAE`,
+      [o.street, o.area].filter(Boolean).join(", "),
+      deliveryCityLine(o),
       o.landmark ? `Landmark: ${o.landmark}` : null,
       o.phone,
       o.email,
@@ -131,7 +135,7 @@ export function renderInvoicePdf(o: InvoiceOrder, s: SiteSettings): Promise<Buff
     };
     row("Subtotal", formatAED(o.subtotal));
     if (o.discountTotal) row(`Discount${o.couponCode ? ` (${o.couponCode})` : ""}`, `-${formatAED(o.discountTotal)}`);
-    row("Delivery", o.shippingFee ? formatAED(o.shippingFee) : "Free");
+    row("Delivery", o.shippingPending ? "To be confirmed" : o.shippingFee ? formatAED(o.shippingFee) : "Free");
     if (o.codFee) row("Cash on Delivery fee", formatAED(o.codFee));
     row(`VAT ${(o.vatRateBps / 100).toFixed(0)}%${o.vatInclusive ? " (included)" : ""}`, formatAED(o.vatAmount));
     doc.moveTo(left + width * 0.5, y).lineTo(right, y).strokeColor(GOLD).lineWidth(1).stroke();

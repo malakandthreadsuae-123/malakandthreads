@@ -68,6 +68,7 @@ enum OrderStatus {
 enum PaymentMethod {
   COD
   STRIPE
+  INVOICE // international orders: paid after the delivery fee is confirmed by the store
 }
 
 enum PaymentStatus {
@@ -493,7 +494,13 @@ model Order {
   email                String               @db.VarChar(191)
   fullName             String               @db.VarChar(120)
   phone                String               @db.VarChar(30)
-  emirate              Emirate
+  /// ISO 3166-1 alpha-2 delivery country ("AE" for the UAE)
+  country              String               @default("AE") @db.VarChar(2)
+  /// UAE orders only
+  emirate              Emirate?
+  /// State / province / region for international orders
+  region               String?              @db.VarChar(120)
+  postalCode           String?              @db.VarChar(20)
   city                 String               @db.VarChar(100)
   area                 String               @db.VarChar(120)
   street               String               @db.VarChar(160)
@@ -508,6 +515,8 @@ model Order {
   subtotal             Int // fils (sum of line totals, as displayed)
   discountTotal        Int                  @default(0)
   shippingFee          Int                  @default(0)
+  /// International orders: delivery fee still to be confirmed by the store (not yet in the total)
+  shippingPending      Boolean              @default(false)
   codFee               Int                  @default(0)
   vatRateBps           Int // VAT rate in basis points, e.g. 500 = 5%
   vatInclusive         Boolean              @default(true)

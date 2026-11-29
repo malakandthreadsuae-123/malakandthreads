@@ -15,14 +15,12 @@ import { ProductCarousel } from "@/components/store/product-carousel";
 import { Reveal } from "@/components/ui/reveal";
 import { JsonLd, SectionHeading } from "@/components/ui/primitives";
 import { Gallery, NewsletterBand, PromoBanners, ServicePromise, WhatsAppBand } from "@/components/store/home-sections";
-import { SeasonIndex } from "@/components/store/season-index";
-import { CategoryCircles, ProductTabs } from "@/components/store/home-extra";
+import { CategoryCircles } from "@/components/store/home-extra";
+import { CustomerFeedback, ProductTabs, SeasonIndex, VideoStory } from "@/components/store/home-lazy";
 import { CategorySpotlight, ShopByPrice, TrustStrip } from "@/components/store/home-editorial";
 import { BrandWall } from "@/components/store/brand-wall";
 import { BrandHero } from "@/components/store/brand-hero";
-import { VideoStory } from "@/components/store/video-story";
 import { FaqSection } from "@/components/store/faq-section";
-import { CustomerFeedback } from "@/components/store/customer-feedback";
 import { getFeedbackStats, getPublishedFeedback } from "@/lib/services/feedback";
 
 export const dynamic = "force-dynamic";

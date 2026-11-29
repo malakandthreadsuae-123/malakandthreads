@@ -9,7 +9,7 @@ import { getSettings } from "@/lib/settings";
 import { PRIVATE_ROBOTS } from "@/lib/seo";
 import { formatAED } from "@/lib/money";
 import { formatDateTime } from "@/lib/utils";
-import { emirateLabel, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS, type OrderStatusValue } from "@/lib/constants";
+import { deliveryCityLine, emirateLabel, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS, type OrderStatusValue } from "@/lib/constants";
 import { whatsappLink, orderInquiryMessage } from "@/lib/whatsapp";
 import { WhatsAppIcon } from "@/components/ui/icons";
 import { publicCourierInfo } from "@/lib/services/courier";
@@ -67,7 +67,13 @@ export default async function OrderPage({ params, searchParams }: Props) {
             ? sp.payment === "cancelled"
               ? "Your payment was not completed. Your items are reserved for a short time — you can try again below or contact us."
               : "We're waiting for confirmation of your card payment. This page updates once payment is verified."
-            : order.paymentMethod === "COD" && !cancelled
+            : order.paymentMethod === "INVOICE" && !cancelled
+              ? order.shippingPending
+                ? "Your international order is received. We'll contact you shortly with the delivery fee and final total, then share how to pay — nothing is charged yet."
+                : order.paymentStatus === "PAID"
+                  ? "Payment received — thank you. We'll update you when your order ships."
+                  : `Your final total including international delivery is ${formatAED(order.total)}. We'll share how to pay — contact us on WhatsApp if you haven't heard from us.`
+              : order.paymentMethod === "COD" && !cancelled
               ? `Please keep ${formatAED(order.total)} ready for the courier.${order.email ? ` A confirmation has been sent to ${order.email}.` : ""}`
               : order.email
                 ? `A confirmation has been sent to ${order.email}.`
@@ -143,7 +149,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
           <dl className="mt-4 space-y-1.5 border-t border-line pt-4 text-[14px]">
             <div className="flex justify-between"><dt>Subtotal</dt><dd>{formatAED(order.subtotal)}</dd></div>
             {order.discountTotal > 0 && <div className="flex justify-between text-success"><dt>Discount {order.couponCode && `(${order.couponCode})`}</dt><dd>−{formatAED(order.discountTotal)}</dd></div>}
-            <div className="flex justify-between"><dt>Delivery</dt><dd>{order.shippingFee ? formatAED(order.shippingFee) : "Free"}</dd></div>
+            <div className="flex justify-between"><dt>Delivery</dt><dd>{order.shippingPending ? <span className="text-muted">To be confirmed</span> : order.shippingFee ? formatAED(order.shippingFee) : "Free"}</dd></div>
             {order.codFee > 0 && <div className="flex justify-between"><dt>COD fee</dt><dd>{formatAED(order.codFee)}</dd></div>}
             <div className="flex justify-between text-muted"><dt>VAT ({order.vatRateBps / 100}%){order.vatInclusive ? " included" : ""}</dt><dd>{formatAED(order.vatAmount)}</dd></div>
             <div className="flex justify-between border-t border-line pt-3 text-[17px] font-medium"><dt>Total</dt><dd>{formatAED(order.total)}</dd></div>
@@ -155,7 +161,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
             <p>{order.fullName}</p>
             <p>{order.building}{order.apartment ? `, ${order.apartment}` : ""}</p>
             <p>{order.street}, {order.area}</p>
-            <p>{order.city}, {emirateLabel(order.emirate)}</p>
+            <p>{deliveryCityLine(order)}</p>
             {order.landmark && <p className="text-muted">Near {order.landmark}</p>}
             <p className="mt-2">{order.phone}</p>
           </section>

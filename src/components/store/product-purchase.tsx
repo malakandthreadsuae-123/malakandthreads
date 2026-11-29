@@ -65,7 +65,7 @@ export function ProductPurchase({
   return (
     <div>
       <Price price={price} regular={regular} size="lg" />
-      <p className="mt-1 text-[12px] text-muted">{settings.vatInclusive ? `Price includes ${settings.vatRatePercent}% VAT.` : `Excluding ${settings.vatRatePercent}% VAT.`} Delivery AED {settings.deliveryFee / 100} across the UAE (may vary by location).</p>
+      <p className="mt-1 text-[12px] text-muted">{settings.vatInclusive ? `Price includes ${settings.vatRatePercent}% VAT.` : `Excluding ${settings.vatRatePercent}% VAT.`} Delivery AED {settings.deliveryFee / 100} across the UAE (may vary by location) · worldwide delivery available.</p>
 
       {colors.length > 0 && (
         <fieldset className="mt-8">

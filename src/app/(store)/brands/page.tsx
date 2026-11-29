@@ -6,7 +6,7 @@ import { Reveal } from "@/components/ui/reveal";
 
 export const metadata = buildMetadata({
   title: "Fashion Brands & Collections in the UAE",
-  description: "Explore women's fashion collections by label at MALAKAND THREADS, including Khaadi, Sapphire, Zellbury, Beechtree, Ethnic, Al Karam and more. Prices in AED with delivery across the UAE.",
+  description: "Explore women's fashion collections by label at MALAKAND THREADS, including Khaadi, Sapphire, Zellbury, Beechtree, Ethnic, Al Karam and more. Prices in AED with delivery across the UAE and worldwide.",
   path: "/brands",
 });
 

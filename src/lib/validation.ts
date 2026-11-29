@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { EMIRATE_VALUES, ORDER_STATUSES } from "./constants";
+import { COUNTRY_CODES, EMIRATE_VALUES, HOME_COUNTRY, ORDER_STATUSES } from "./constants";
 
 // ── primitives ──
 export const zEmail = z.string().trim().toLowerCase().max(191).email("Enter a valid email address");
@@ -11,6 +11,14 @@ export const zUaePhone = z
   .transform((v) => v.replace(/[\s()-]/g, ""))
   .refine((v) => /^(?:\+?971|00971|0)?(?:5[0-9]{8}|[2-9][0-9]{7})$/.test(v), "Enter a valid UAE phone number")
   .transform((v) => "+971" + v.replace(/^(?:\+?971|00971|0)/, ""));
+/** International phone: 7-15 digits, optional leading + or 00; normalised to +<digits>. */
+export const INTL_PHONE_RE = /^(?:\+|00)?[1-9][0-9]{6,14}$/;
+const UAE_PHONE_RE = /^(?:\+?971|00971|0)?(?:5[0-9]{8}|[2-9][0-9]{7})$/;
+export const zCountry = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .refine((v) => (COUNTRY_CODES as readonly string[]).includes(v), "Please select your country");
 export const zPassword = z.string().min(10, "Password must be at least 10 characters").max(128);
 export const zEmirate = z.enum(EMIRATE_VALUES);
 export const zSlug = z
@@ -73,24 +81,58 @@ export const addressSchema = z.object({
   isDefault: z.boolean().optional().default(false),
 });
 
-export const checkoutSchema = z.object({
-  // Guest checkout: email is optional — name, phone and address are enough. "" means no email.
-  email: z.preprocess((v) => (v == null || (typeof v === "string" && v.trim() === "") ? "" : v), z.union([z.literal(""), zEmail])),
-  fullName: zName,
-  phone: zUaePhone,
-  emirate: zEmirate,
-  city: z.string().trim().min(2, "City is required").max(100),
-  area: z.string().trim().min(2, "Area is required").max(120),
-  street: z.string().trim().min(2, "Street is required").max(160),
-  building: z.string().trim().min(1, "Building / villa is required").max(160),
-  apartment: optStr(60),
-  landmark: optStr(160),
-  deliveryInstructions: optStr(500),
-  paymentMethod: z.enum(["COD", "STRIPE"]),
-  couponCode: optStr(50),
-  saveAddress: z.boolean().optional().default(false),
-  acceptTerms: z.literal(true, { message: "Please accept the terms and conditions" }),
-});
+export const checkoutSchema = z
+  .object({
+    // Guest checkout: email is optional — name, phone and address are enough. "" means no email.
+    email: z.preprocess((v) => (v == null || (typeof v === "string" && v.trim() === "") ? "" : v), z.union([z.literal(""), zEmail])),
+    fullName: zName,
+    phone: z
+      .string()
+      .trim()
+      .max(30)
+      .transform((v) => v.replace(/[\s().-]/g, "")),
+    // Worldwide delivery: the UAE (default) uses emirate + area; other countries use region / postal code.
+    country: zCountry.optional().default(HOME_COUNTRY),
+    emirate: zEmirate.optional().nullable(),
+    region: optStr(120),
+    postalCode: optStr(20),
+    city: z.string().trim().min(2, "City is required").max(100),
+    area: optStr(120),
+    street: z.string().trim().min(2, "Street / address is required").max(160),
+    building: z.string().trim().min(1, "Building / house number is required").max(160),
+    apartment: optStr(60),
+    landmark: optStr(160),
+    deliveryInstructions: optStr(500),
+    paymentMethod: z.enum(["COD", "STRIPE", "INVOICE"]),
+    couponCode: optStr(50),
+    saveAddress: z.boolean().optional().default(false),
+    acceptTerms: z.literal(true, { message: "Please accept the terms and conditions" }),
+  })
+  .superRefine((v, ctx) => {
+    const issue = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
+    if (v.country === HOME_COUNTRY) {
+      if (!v.emirate) issue("emirate", "Please select your emirate");
+      if (!v.area || v.area.length < 2) issue("area", "Area is required");
+      if (!UAE_PHONE_RE.test(v.phone)) issue("phone", "Enter a valid UAE phone number");
+      if (v.paymentMethod === "INVOICE") issue("paymentMethod", "Please choose Cash on Delivery or card payment");
+    } else {
+      if (!INTL_PHONE_RE.test(v.phone)) issue("phone", "Enter a valid phone number with country code, e.g. +44 7700 900123");
+      if (v.paymentMethod !== "INVOICE") issue("paymentMethod", "International orders are paid after we confirm the delivery fee");
+    }
+  })
+  .transform((v) => {
+    const home = v.country === HOME_COUNTRY;
+    return {
+      ...v,
+      emirate: home ? v.emirate ?? null : null,
+      region: home ? null : v.region,
+      postalCode: home ? null : v.postalCode,
+      area: v.area ?? "",
+      phone: home ? "+971" + v.phone.replace(/^(?:\+?971|00971|0)/, "") : "+" + v.phone.replace(/^(?:\+|00)/, ""),
+      saveAddress: home ? v.saveAddress : false,
+    };
+  });
+export type CheckoutInput = z.output<typeof checkoutSchema>;
 
 // ── cart ──
 export const cartAddSchema = z.object({

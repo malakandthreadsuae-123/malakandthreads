@@ -125,17 +125,18 @@ export async function ProductListing({
         </header>
       )}
       <div className="grid gap-10 lg:grid-cols-[250px_1fr]">
-        <Suspense>
-          <div className="hidden lg:block">
-            <FilterSidebar facets={facets} hideBrand={hideBrandFilter} />
-          </div>
-        </Suspense>
+        {/* The column wrapper stays outside Suspense so the grid keeps its place while filters load (no layout shift). */}
+        <div className="hidden lg:block">
+          <Suspense>
+            <FilterSidebar facets={facets} hideBrand={hideBrandFilter} variant="desktop" />
+          </Suspense>
+        </div>
         <div>
           <div className="mb-6 flex items-center justify-between gap-4 border-b border-line pb-4">
             <div className="flex items-center gap-3">
               <Suspense>
                 <div className="lg:hidden">
-                  <FilterSidebar facets={facets} hideBrand={hideBrandFilter} />
+                  <FilterSidebar facets={facets} hideBrand={hideBrandFilter} variant="mobile" />
                 </div>
               </Suspense>
               <p className="text-[13px] text-muted" aria-live="polite">

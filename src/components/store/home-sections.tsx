@@ -173,7 +173,7 @@ export function NewsletterBand({ title, subtitle }: { title: string; subtitle?: 
 
 export function TrustBar({ freeThreshold, returnsDays }: { freeThreshold: number; returnsDays: number }) {
   const items = [
-    { Icon: Truck, title: "AED 17 delivery across the UAE", text: freeThreshold > 0 ? `Free on orders over ${formatAED(freeThreshold).replace(".00", "")}` : "Charges may vary according to your location" },
+    { Icon: Truck, title: "UAE & worldwide delivery", text: freeThreshold > 0 ? `Free on orders over ${formatAED(freeThreshold).replace(".00", "")}` : "AED 17 across the UAE (charges may vary according to your location" },
     { Icon: CreditCard, title: "Cash on Delivery", text: "Or pay securely by card" },
     { Icon: RotateCcw, title: "Easy returns", text: `Within ${returnsDays} days of delivery` },
     { Icon: MessageCircle, title: "WhatsApp support", text: "Styling & sizing help" },
@@ -199,7 +199,7 @@ export function ServicePromise() {
   const items = [
     { Icon: BadgeCheck, title: "Carefully curated", text: "Every piece is selected for fabric, finish and fit." },
     { Icon: ShieldCheck, title: "Secure checkout", text: "Card payments are processed by a PCI-compliant provider — we never see your card number." },
-    { Icon: Truck, title: "Delivered to your door", text: "Delivery charges 17 dirham across UAE (charges may vary according to your location), with order updates by email." },
+    { Icon: Truck, title: "Delivered to your door", text: "Delivery charges 17 dirham across UAE (charges may vary according to your location) and worldwide delivery, with order updates by email." },
   ];
   return (
     <section className="container-luxe py-20" aria-label="Why shop with us">

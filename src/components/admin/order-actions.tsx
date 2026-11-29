@@ -131,11 +131,12 @@ export function OrderNoteForm({ orderId }: { orderId: string }) {
   );
 }
 
-export function CodPaymentButtons({ orderId, paymentStatus }: { orderId: string; paymentStatus: string }) {
+export function CodPaymentButtons({ orderId, paymentStatus, method = "COD" }: { orderId: string; paymentStatus: string; method?: string }) {
+  const cash = method === "COD";
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const set = async (status: "PAID" | "UNPAID") => {
-    if (!confirm(status === "PAID" ? "Record that the cash for this COD order has been received?" : "Mark this COD order as unpaid?")) return;
+    if (!confirm(status === "PAID" ? (cash ? "Record that the cash for this COD order has been received?" : "Record that the customer has paid this international order?") : "Mark this order as unpaid?")) return;
     setBusy(true);
     try {
       await api(`/api/admin/orders/${orderId}/payment`, { body: { status } });
@@ -149,6 +150,44 @@ export function CodPaymentButtons({ orderId, paymentStatus }: { orderId: string;
   return paymentStatus === "PAID" ? (
     <button type="button" className={adminBtnOutline} disabled={busy} onClick={() => set("UNPAID")}>Mark unpaid</button>
   ) : (
-    <button type="button" className={adminBtnOutline} disabled={busy} onClick={() => set("PAID")}>Record cash received</button>
+    <button type="button" className={adminBtnOutline} disabled={busy} onClick={() => set("PAID")}>{cash ? "Record cash received" : "Record payment received"}</button>
+  );
+}
+
+/** International orders: confirm the delivery fee (AED). Updates the order total. */
+export function IntlShippingFeeForm({ orderId, current, pending, locked }: { orderId: string; current: number; pending: boolean; locked: boolean }) {
+  const router = useRouter();
+  const [fee, setFee] = useState(pending ? "" : (current / 100).toFixed(2));
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  if (locked) return <p className="text-[13px] text-muted">Delivery fee: AED {(current / 100).toFixed(2)} (order paid — locked).</p>;
+  return (
+    <form
+      className="space-y-2"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (fee.trim() === "") return;
+        setBusy(true);
+        setMsg(null);
+        try {
+          const r = await api<{ total: number }>(`/api/admin/orders/${orderId}/shipping-fee`, { body: { fee } });
+          setMsg(`Saved — new total AED ${(r.total / 100).toFixed(2)}. Let the customer know the final total.`);
+          router.refresh();
+        } catch (err) {
+          setMsg(err instanceof Error ? err.message : "Failed");
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <label htmlFor="intl-fee" className="block text-[12px] font-medium">International delivery fee (AED)</label>
+      <div className="flex gap-2">
+        <input id="intl-fee" type="number" min="0" step="0.01" required value={fee} onChange={(e) => setFee(e.target.value)} className={adminInput} placeholder="e.g. 85" />
+        <button type="submit" disabled={busy} className={adminBtn}>
+          {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} {pending ? "Confirm fee" : "Update fee"}
+        </button>
+      </div>
+      {msg && <p role="status" className="text-[12.5px]">{msg}</p>}
+    </form>
   );
 }

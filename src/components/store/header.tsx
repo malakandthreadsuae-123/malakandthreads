@@ -10,10 +10,13 @@ import { Logo } from "@/components/ui/primitives";
 import { WhatsAppIcon } from "@/components/ui/icons";
 import { useStore } from "@/components/providers/store";
 import { whatsappLink } from "@/lib/whatsapp";
-import { SearchOverlay } from "./search-overlay";
-import { MobileMenu } from "./mobile-menu";
+import dynamic from "next/dynamic";
 import { SocialLinks } from "./social-links";
 import { cn } from "@/lib/utils";
+
+// Loaded only when first opened — keeps them out of the initial JavaScript bundle.
+const SearchOverlay = dynamic(() => import("./search-overlay").then((m) => m.SearchOverlay), { ssr: false });
+const MobileMenu = dynamic(() => import("./mobile-menu").then((m) => m.MobileMenu), { ssr: false });
 import { deliveryNote } from "@/lib/delivery";
 
 export type MenuCategory = { id: string; name: string; slug: string; image: string | null; children: { name: string; slug: string }[] };
@@ -48,6 +51,10 @@ export function Header({ categories, brands }: { categories: MenuCategory[]; bra
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchUsed, setSearchUsed] = useState(false);
+  const [mobileUsed, setMobileUsed] = useState(false);
+  if (searchOpen && !searchUsed) setSearchUsed(true);
+  if (mobileOpen && !mobileUsed) setMobileUsed(true);
   const [hoverKey, setHoverKey] = useState<string | null>(null);
   const [msg, setMsg] = useState(0);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -272,8 +279,8 @@ export function Header({ categories, brands }: { categories: MenuCategory[]; bra
         </AnimatePresence>
       </header>
 
-      <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
-      <MobileMenu open={mobileOpen} onClose={() => setMobileOpen(false)} categories={categories} brands={brands} />
+      {(searchUsed || searchOpen) && <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />}
+      {(mobileUsed || mobileOpen) && <MobileMenu open={mobileOpen} onClose={() => setMobileOpen(false)} categories={categories} brands={brands} />}
     </>
   );
 }

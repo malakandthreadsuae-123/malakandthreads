@@ -4,7 +4,7 @@ import { PERMISSIONS } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { formatDateTime } from "@/lib/utils";
-import { emirateLabel, ORDER_STATUS_LABELS, type OrderStatusValue } from "@/lib/constants";
+import { deliveryRegionLabel, emirateLabel, ORDER_STATUS_LABELS, type OrderStatusValue } from "@/lib/constants";
 import { centuryConfig } from "@/lib/courier/century";
 import { CENTURY, CENTURY_COUNTRY, COURIER_ELIGIBLE_STATUSES, courierStats } from "@/lib/services/courier";
 import { AdminPagination, adminBtnOutline, adminInput, Card, NoAccess, PageHeader, StatTile, StatusBadge, Table } from "@/components/admin/ui";
@@ -67,6 +67,8 @@ export default async function CourierPage({ searchParams }: { searchParams: SP }
         fullName: true,
         city: true,
         emirate: true,
+        country: true,
+        region: true,
         status: true,
         shipment: { select: { provider: true, consignmentNumber: true, bookingStatus: true, courierStatus: true, lastTrackedAt: true, providerEnv: true, lastError: true } },
       },
@@ -148,7 +150,7 @@ export default async function CourierPage({ searchParams }: { searchParams: SP }
               <td className="px-3 py-2.5">{o.fullName}</td>
               <td className="px-3 py-2.5">
                 {o.city}
-                <span className="block text-[11.5px] text-muted">{emirateLabel(o.emirate)}</span>
+                <span className="block text-[11.5px] text-muted">{deliveryRegionLabel(o)}</span>
               </td>
               <td className="px-3 py-2.5 text-[12px]">{CENTURY_COUNTRY}</td>
               <td className="px-3 py-2.5">

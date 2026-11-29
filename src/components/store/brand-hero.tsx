@@ -63,7 +63,7 @@ export function BrandHero({ slides }: { slides: HeroBrandSlide[] }) {
                 className={cn("group relative min-w-0 cursor-pointer overflow-hidden transition-[flex-grow] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]", on ? "grow-[7]" : "grow")}
                 style={{ flexBasis: 0 }}
               >
-                <Image src={s.image} alt={on ? `${s.name} collection` : ""} fill priority={k < 3} sizes="(min-width: 1024px) 60vw, 1px" quality={75} className={cn("object-cover object-[center_25%] transition-transform duration-[1400ms] ease-out", on ? "scale-100" : "scale-110")} />
+                <Image src={s.image} alt={on ? `${s.name} collection` : ""} fill priority={k === 0} sizes="(min-width: 1024px) 60vw, 1px" quality={75} className={cn("object-cover object-[center_25%] transition-transform duration-[1400ms] ease-out", on ? "scale-100" : "scale-110")} />
                 {/* shade */}
                 <div className={cn("absolute inset-0 transition-colors duration-700", on ? "bg-gradient-to-t from-ink via-ink/25 to-transparent" : "bg-ink/60 group-hover:bg-ink/45")} aria-hidden />
 
@@ -112,13 +112,13 @@ export function BrandHero({ slides }: { slides: HeroBrandSlide[] }) {
           <p className="flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.34em] text-gold">
             <span className="h-px w-8 bg-gold" aria-hidden /> Our brands
           </p>
-          <p className="mt-3 font-serif text-[38px] leading-[1.05] sm:text-[48px]" aria-hidden>Labels you love, delivered in the UAE</p>
+          <p className="mt-3 font-serif text-[38px] leading-[1.05] sm:text-[48px]" aria-hidden>Labels you love, delivered across the UAE &amp; worldwide</p>
         </div>
         <ul className="mt-7 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:scroll-px-6 sm:px-6 [&::-webkit-scrollbar]:hidden">
           {slides.map((s, k) => (
             <li key={s.id} className="w-[78%] shrink-0 snap-start sm:w-[46%]">
               <Link href={s.href} className="group relative block aspect-[3/4] overflow-hidden bg-charcoal-soft">
-                <Image src={s.image} alt={`${s.name} collection`} fill priority={k < 2} sizes="(max-width: 640px) 78vw, 46vw" quality={75} className="object-cover object-[center_25%] transition-transform duration-700 group-active:scale-105" />
+                <Image src={s.image} alt={`${s.name} collection`} fill priority={k === 0} sizes="(max-width: 640px) 78vw, 46vw" quality={75} className="object-cover object-[center_25%] transition-transform duration-700 group-active:scale-105" />
                 <span className="absolute inset-0 bg-gradient-to-t from-ink via-ink/20 to-transparent" aria-hidden />
                 <span className="absolute left-4 top-4 font-serif text-[13px] text-gold">{pad(k + 1)}</span>
                 <span className="absolute inset-x-0 bottom-0 p-5">

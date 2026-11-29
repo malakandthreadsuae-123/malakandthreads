@@ -3,6 +3,7 @@ import { prisma, type Tx } from "@/lib/db";
 import { calculateTotals, unitPriceFor, type CouponRule, type PricingResult } from "@/lib/pricing";
 import { getSettings, type SiteSettings } from "@/lib/settings";
 import type { EmirateValue } from "@/lib/constants";
+import { isHomeCountry } from "@/lib/constants";
 
 // ───────────── Shipping ─────────────
 
@@ -140,21 +141,26 @@ export type Quote = {
   vatRatePercent: number;
   vatInclusive: boolean;
   hasProblems: boolean;
+  /** International delivery: fee confirmed by the store after ordering (not included in the total). */
+  shippingPending: boolean;
 };
 
 export async function buildQuote(opts: {
   items: { variantId: string; quantity: number }[];
   couponCode?: string | null;
   emirate?: EmirateValue | null;
-  paymentMethod?: "COD" | "STRIPE";
+  /** ISO country code; anything other than the UAE is an international order. */
+  country?: string | null;
+  paymentMethod?: "COD" | "STRIPE" | "INVOICE";
   email?: string | null;
   userId?: string | null;
   db?: Tx;
 }): Promise<Quote> {
+  const international = !isHomeCountry(opts.country);
   const db = opts.db ?? prisma;
   const settings = await getSettings();
   const lines = await priceLines(opts.items, db);
-  const shipping = await getShippingQuote(opts.emirate, settings, db);
+  const shipping = international ? { fee: 0, freeThreshold: null, estimate: null } : await getShippingQuote(opts.emirate, settings, db);
   let coupon: CouponRule | null = null;
   let couponError: string | null = null;
   if (opts.couponCode) {
@@ -167,7 +173,7 @@ export async function buildQuote(opts: {
     coupon,
     shipping: { fee: shipping.fee, freeThreshold: shipping.freeThreshold },
     vat: { rateBps: Math.round(settings.vatRatePercent * 100), inclusive: settings.vatInclusive },
-    codFee: opts.paymentMethod === "COD" ? settings.codFee : 0,
+    codFee: opts.paymentMethod === "COD" && !international ? settings.codFee : 0,
   });
   if (totals.couponError) couponError = totals.couponError;
   return {
@@ -179,5 +185,6 @@ export async function buildQuote(opts: {
     vatRatePercent: settings.vatRatePercent,
     vatInclusive: settings.vatInclusive,
     hasProblems: lines.some((l) => !l.available),
+    shippingPending: international,
   };
 }

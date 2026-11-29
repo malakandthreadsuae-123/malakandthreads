@@ -28,7 +28,8 @@ export const POST = handler(async (req) => {
   await clearCart(cartId);
   const orderUrl = absoluteUrl(`/order/${order.orderNumber}?t=${order.accessToken}`);
 
-  if (input.paymentMethod === "COD") {
+  // Cash on Delivery and international (pay after confirmation) orders need no online payment step.
+  if (input.paymentMethod !== "STRIPE") {
     await sendOrderPlacedEmails(order.id);
     return ok({ orderNumber: order.orderNumber, accessToken: order.accessToken, redirectUrl: orderUrl }, { status: 201 });
   }

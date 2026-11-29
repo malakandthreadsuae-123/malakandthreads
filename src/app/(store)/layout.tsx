@@ -8,9 +8,8 @@ import { ToastProvider } from "@/components/providers/toast";
 import { StoreProvider } from "@/components/providers/store";
 import { Header } from "@/components/store/header";
 import { Footer } from "@/components/store/footer";
-import { CartDrawer } from "@/components/store/cart-drawer";
 import { FloatingActions } from "@/components/store/floating";
-import { CookieConsent } from "@/components/store/cookie-consent";
+import { LazyCartDrawer, LazyCookieConsent } from "@/components/store/lazy-chrome";
 import { BottomNav } from "@/components/store/bottom-nav";
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
@@ -45,11 +44,11 @@ export default async function StoreLayout({ children }: { children: React.ReactN
           {children}
         </main>
         <Footer settings={settings} categories={footerCategories} pages={pages} />
-        <CartDrawer />
+        <LazyCartDrawer />
         <FloatingActions />
         <BottomNav />
         <div className="h-16 lg:hidden" aria-hidden />
-        <CookieConsent ga4Id={settings.analytics.ga4Id} gtmId={settings.analytics.gtmId} />
+        <LazyCookieConsent ga4Id={settings.analytics.ga4Id} gtmId={settings.analytics.gtmId} />
       </StoreProvider>
     </ToastProvider>
   );

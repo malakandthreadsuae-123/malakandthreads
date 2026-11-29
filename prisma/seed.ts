@@ -282,7 +282,7 @@ async function main() {
   if (branded) {
     const khaadiCat = await prisma.category.upsert({
       where: { slug: "khaadi" },
-      create: { name: "Khaadi", slug: "khaadi", parentId: branded.id, showInMenu: false, description: "Khaadi (Red Tags) pieces available from MALAKAND THREADS in the UAE.", seoTitle: "Khaadi Collection UAE" },
+      create: { name: "Khaadi", slug: "khaadi", parentId: branded.id, showInMenu: false, description: "Khaadi (Red Tags) pieces available from MALAKAND THREADS in the UAE.", seoTitle: "Khaadi Printed & Embroidered Collections", seoDescription: "Shop Khaadi (Red Tags) printed and embroidered collections at MALAKAND THREADS. Prices in AED, Cash on Delivery in the UAE and worldwide delivery." },
       update: {},
     });
     for (const [i, kind] of ["Printed", "Embroidered"].entries()) {

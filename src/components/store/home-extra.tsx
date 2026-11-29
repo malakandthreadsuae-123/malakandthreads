@@ -10,7 +10,7 @@ import { ProductCard as ProductCardView } from "./product-card";
 import type { ProductCard } from "@/lib/services/catalog";
 import { cn } from "@/lib/utils";
 
-const DELIVERY_LINE = "Delivery charges 17 dirham across UAE (charges may vary according to your location)";
+const DELIVERY_LINE = "Delivery charges 17 dirham across UAE (charges may vary according to your location) · Worldwide delivery available";
 
 /** Category shortcuts on black: tall photo tiles with a gold number, name and "Shop now" over the image. */
 export function CategoryCircles({ items }: { items: { name: string; slug: string; image: string | null }[] }) {
