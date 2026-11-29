@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ComingSoonPanel } from "./coming-soon";
 import Image from "next/image";
 import { ArrowRight, Banknote, MessageCircle, RotateCcw, Truck } from "lucide-react";
 import { Reveal } from "@/components/ui/reveal";
@@ -34,7 +35,6 @@ export function TrustStrip({ freeThreshold, returnsDays, cod }: { freeThreshold:
 
 /** Editorial category spotlight: large lifestyle image + 4 products. Alternates sides. */
 export function CategorySpotlight({ title, subtitle, slug, image, products, reverse }: { title: string; subtitle?: string | null; slug: string; image: string | null; products: Card[]; reverse?: boolean }) {
-  if (!products.length) return null;
   return (
     <section className="container-luxe py-14 sm:py-16" aria-label={title}>
       <div className={cn("grid gap-6 lg:grid-cols-[1fr_1.35fr] lg:gap-10", reverse && "lg:[&>*:first-child]:order-2")}>
@@ -52,11 +52,15 @@ export function CategorySpotlight({ title, subtitle, slug, image, products, reve
             </div>
           </Link>
         </Reveal>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6">
-          {products.slice(0, 4).map((p) => (
-            <ProductCard key={p.id} product={p} sizes="(max-width: 1024px) 50vw, 28vw" />
-          ))}
-        </div>
+        {products.length ? (
+          <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6">
+            {products.slice(0, 4).map((p) => (
+              <ProductCard key={p.id} product={p} sizes="(max-width: 1024px) 50vw, 28vw" />
+            ))}
+          </div>
+        ) : (
+          <ComingSoonPanel label={title} href={`/category/${slug}`} className="h-full bg-ivory" />
+        )}
       </div>
     </section>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ComingSoonPanel } from "./coming-soon";
 import Image from "next/image";
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -64,9 +65,8 @@ export function CategoryCircles({ items }: { items: { name: string; slug: string
 export function ProductTabs({ title, subtitle, tabs }: { title: string; subtitle?: string | null; tabs: { key: string; label: string; href: string; products: ProductCard[] }[] }) {
   const usable = tabs.filter((t) => t.products.length);
   const [active, setActive] = useState(usable[0]?.key);
-  if (!usable.length) return null;
   const tab = usable.find((t) => t.key === active) ?? usable[0];
-  const items = tab.products.slice(0, 8);
+  const items = tab ? tab.products.slice(0, 8) : [];
   return (
     <section className="relative isolate overflow-hidden bg-[linear-gradient(180deg,#fdfbf7_0%,#f6efe3_100%)] py-16 sm:py-24" aria-label={title}>
       <div className="pointer-events-none absolute -top-32 left-1/2 -z-10 h-[300px] w-[700px] -translate-x-1/2 rounded-full bg-gold/15 blur-[110px]" aria-hidden />
@@ -82,6 +82,11 @@ export function ProductTabs({ title, subtitle, tabs }: { title: string; subtitle
           {subtitle && <p className="mt-3 text-[15px] text-muted">{subtitle}</p>}
         </div>
 
+        {/* No products yet: keep the section, show a placeholder */}
+        {!tab && <ComingSoonPanel label="new arrivals" href="/shop" className="mx-auto mt-12 max-w-3xl" />}
+
+        {tab && (
+          <>
         {/* Segmented tabs */}
         <div className="mt-9 flex justify-center">
           <div role="tablist" aria-label="Product groups" className="grid w-full max-w-md grid-cols-3 border border-gold/40 bg-white p-1 shadow-[0_8px_24px_-16px_rgba(125,95,39,0.45)] sm:w-auto sm:max-w-none sm:flex">
@@ -114,6 +119,8 @@ export function ProductTabs({ title, subtitle, tabs }: { title: string; subtitle
           </Link>
           <p className="text-center text-[12px] text-muted">{DELIVERY_LINE}</p>
         </div>
+          </>
+        )}
       </div>
     </section>
   );
