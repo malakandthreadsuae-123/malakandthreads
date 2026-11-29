@@ -50,7 +50,7 @@ From breathable everyday dresses for warm days to embellished pieces for Eid, we
 - Not sure about sizing? Message us on WhatsApp before you order.`,
     children: [
       { name: "Maxi Dresses", slug: "maxi-dresses", image: "/images/demo/dress-12.webp", description: "Flowing long dresses for day and evening." },
-      { name: "Abayas & Kaftans", slug: "abayas-kaftans", image: "/images/demo/dress-07.webp", description: "Elegant abayas and kaftans with refined detailing." },
+      { name: "Abayas (Coming Soon)", slug: "abayas-kaftans", image: "/images/demo/dress-07.webp", description: "Elegant abayas with refined detailing — coming soon to MALAKAND THREADS." },
       { name: "Party & Festive Wear", slug: "party-festive-wear", image: "/images/demo/dress-05.webp", description: "Embellished dresses for Eid, weddings and celebrations." },
       { name: "Casual Dresses", slug: "casual-dresses", image: "/images/demo/dress-02.webp", description: "Easy everyday dresses in comfortable fabrics." },
     ],
