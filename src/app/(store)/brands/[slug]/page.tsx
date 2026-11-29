@@ -9,6 +9,7 @@ import { listingMetadata } from "@/lib/listing-meta";
 import { getSettings } from "@/lib/settings";
 import { whatsappLink } from "@/lib/whatsapp";
 import { WhatsAppIcon } from "@/components/ui/icons";
+import { BrandName } from "@/components/store/brand-name";
 
 const getBrand = cache((slug: string) => prisma.brand.findFirst({ where: { slug, isActive: true } }));
 type Props = { params: Promise<{ slug: string }>; searchParams: SearchParams };
@@ -61,7 +62,7 @@ export default async function BrandPage({ params, searchParams }: Props) {
       header={
         <header className="mx-auto max-w-3xl py-10 text-center sm:py-14">
           <p className="eyebrow mb-3">Brand Collection</p>
-          <h1 className="text-4xl sm:text-5xl">{b.name}</h1>
+          <h1 className="text-4xl sm:text-5xl"><BrandName name={b.name} /></h1>
           {b.description && <p className="mt-4 text-[15px] leading-relaxed text-muted">{b.description}</p>}
           {b.notice && (
             <p className="mx-auto mt-6 flex max-w-xl items-start gap-2.5 border border-gold/50 bg-gold/10 px-4 py-3 text-left text-[13.5px] leading-relaxed text-charcoal" role="note">

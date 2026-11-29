@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { BrandName } from "@/components/store/brand-name";
 
 export type HeroBrandSlide = {
   id: string;
@@ -79,7 +80,7 @@ export function BrandHero({ slides }: { slides: HeroBrandSlide[] }) {
                       <p className="flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.34em] text-gold">
                         {pad(k + 1)} <span className="h-px w-8 bg-gold" aria-hidden /> Our brands
                       </p>
-                      <h2 className="mt-4 font-serif text-[56px] leading-[1] tracking-[-0.01em] xl:text-[76px]">{s.name}</h2>
+                      <h2 className="mt-4 font-serif text-[56px] leading-[1] tracking-[-0.01em] xl:text-[76px]"><BrandName name={s.name} /></h2>
                       <p className="mt-4 max-w-md text-[15.5px] leading-relaxed text-ivory/75">{line(s)}</p>
                       <div className="mt-8 flex items-center gap-7">
                         <Link href={s.href} className="btn-gold group/btn">
@@ -121,7 +122,7 @@ export function BrandHero({ slides }: { slides: HeroBrandSlide[] }) {
                 <span className="absolute inset-0 bg-gradient-to-t from-ink via-ink/20 to-transparent" aria-hidden />
                 <span className="absolute left-4 top-4 font-serif text-[13px] text-gold">{pad(k + 1)}</span>
                 <span className="absolute inset-x-0 bottom-0 p-5">
-                  <span className="block font-serif text-[30px] leading-tight">{s.name}</span>
+                  <span className="block font-serif text-[30px] leading-tight"><BrandName name={s.name} noteClassName="text-[0.55em]" /></span>
                   <span className="mt-1 line-clamp-2 block text-[13px] text-ivory/70">{line(s)}</span>
                   <span className="mt-4 inline-flex items-center gap-2 bg-gold px-4 py-2.5 text-[11px] font-medium uppercase tracking-[0.2em] text-charcoal">
                     Shop now <ArrowRight className="h-3.5 w-3.5" aria-hidden />

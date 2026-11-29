@@ -7,6 +7,7 @@ import { ProductCard } from "./product-card";
 import type { BrandCardData, ProductCard as Card } from "@/lib/services/catalog";
 import { formatAED } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { BrandName } from "@/components/store/brand-name";
 
 /** Compact trust strip directly under the hero — answers "can I trust / how do I pay" instantly. */
 export function TrustStrip({ freeThreshold, returnsDays, cod }: { freeThreshold: number; returnsDays: number; cod: boolean }) {
@@ -135,7 +136,7 @@ export function BrandCard({ brand, sizes = "(max-width: 768px) 50vw, 25vw" }: { 
       </span>
       <span className="mt-4 flex items-center justify-between gap-3">
         <span>
-          <span className="block font-serif text-[21px] leading-tight transition-colors group-hover:text-gold-dark">{brand.name}</span>
+          <span className="block font-serif text-[21px] leading-tight transition-colors group-hover:text-gold-dark"><BrandName name={brand.name} noteClassName="text-[0.65em]" /></span>
           <span className="mt-1 block text-[11px] uppercase tracking-[0.2em] text-muted">{brand.count > 0 ? `${brand.count} ${brand.count === 1 ? "piece" : "pieces"}` : "Coming soon"}</span>
         </span>
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line transition-colors group-hover:border-charcoal group-hover:bg-charcoal group-hover:text-ivory">
