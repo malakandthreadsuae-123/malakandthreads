@@ -13,7 +13,22 @@ export async function getAccessibleOrder(orderNumber: string, token?: string | n
     where: { orderNumber },
     include: {
       items: true,
-      shipment: true,
+      // customer-safe fields only — never courier payloads, raw tracking data or errors
+      shipment: {
+        select: {
+          courier: true,
+          trackingNumber: true,
+          trackingUrl: true,
+          estimatedDelivery: true,
+          shippedAt: true,
+          deliveredAt: true,
+          provider: true,
+          bookingStatus: true,
+          consignmentNumber: true,
+          courierStatus: true,
+          lastTrackedAt: true,
+        },
+      },
       history: { orderBy: { createdAt: "asc" }, select: { status: true, note: true, createdAt: true } },
       payments: { select: { provider: true, status: true, providerRef: true, amount: true } },
     },

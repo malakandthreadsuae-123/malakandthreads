@@ -14,12 +14,14 @@ import { CookieConsent } from "@/components/store/cookie-consent";
 import { BottomNav } from "@/components/store/bottom-nav";
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
-  const [settings, customer, categories, pages, brands] = await Promise.all([
+  const [settings, customer, categories, pages, brands, footerCategories] = await Promise.all([
     getSettings(),
     getCustomer(),
     getMenuCategories(),
     getFooterPages(),
     prisma.brand.findMany({ where: { isActive: true }, select: { name: true, slug: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
+    // Footer lists every main category, including ones hidden from the navigation bar.
+    prisma.category.findMany({ where: { isActive: true, parentId: null }, select: { name: true, slug: true }, orderBy: { sortOrder: "asc" } }),
   ]);
 
   return (
@@ -42,7 +44,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
         <main id="main" className="min-h-[60vh]">
           {children}
         </main>
-        <Footer settings={settings} categories={categories.map((c) => ({ name: c.name, slug: c.slug }))} pages={pages} />
+        <Footer settings={settings} categories={footerCategories} pages={pages} />
         <CartDrawer />
         <FloatingActions />
         <BottomNav />

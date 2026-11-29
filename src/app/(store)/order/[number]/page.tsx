@@ -12,6 +12,7 @@ import { formatDateTime } from "@/lib/utils";
 import { emirateLabel, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS, type OrderStatusValue } from "@/lib/constants";
 import { whatsappLink, orderInquiryMessage } from "@/lib/whatsapp";
 import { WhatsAppIcon } from "@/components/ui/icons";
+import { publicCourierInfo } from "@/lib/services/courier";
 import { RetryPaymentButton } from "./retry-payment";
 
 export const metadata = { title: "Your Order", robots: PRIVATE_ROBOTS };
@@ -45,6 +46,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
   const awaitingPayment = order.paymentMethod === "STRIPE" && order.paymentStatus !== "PAID" && status === "PENDING";
   const justPlaced = Date.now() - order.createdAt.getTime() < 30 * 60_000;
   const tokenQs = `?t=${encodeURIComponent(order.accessToken)}`;
+  const courierInfo = publicCourierInfo(order.shipment);
 
   return (
     <div className="container-luxe max-w-5xl pb-24 pt-12">
@@ -66,9 +68,17 @@ export default async function OrderPage({ params, searchParams }: Props) {
               ? "Your payment was not completed. Your items are reserved for a short time — you can try again below or contact us."
               : "We're waiting for confirmation of your card payment. This page updates once payment is verified."
             : order.paymentMethod === "COD" && !cancelled
-              ? `Please keep ${formatAED(order.total)} ready for the courier. A confirmation has been sent to ${order.email}.`
-              : `A confirmation has been sent to ${order.email}.`}
+              ? `Please keep ${formatAED(order.total)} ready for the courier.${order.email ? ` A confirmation has been sent to ${order.email}.` : ""}`
+              : order.email
+                ? `A confirmation has been sent to ${order.email}.`
+                : ""}
         </p>
+        {!order.email && !cancelled && (
+          <p className="mx-auto mt-4 max-w-xl border border-gold/50 bg-gold/10 px-4 py-3 text-[14px]">
+            Please save your order number <strong className="font-medium">{order.orderNumber}</strong> (or take a screenshot). You can track this order anytime on{" "}
+            <Link href="/track-order" className="underline">Track your order</Link> with the order number and your phone number.
+          </p>
+        )}
         {awaitingPayment && (
           <div className="mt-6">
             <RetryPaymentButton orderNumber={order.orderNumber} token={order.accessToken} />
@@ -87,7 +97,20 @@ export default async function OrderPage({ params, searchParams }: Props) {
         </ol>
       )}
 
-      {order.shipment && (order.shipment.trackingNumber || order.shipment.courier) && (
+      {courierInfo ? (
+        <div className="mx-auto mt-10 max-w-3xl border border-line bg-white p-5 text-[14px]">
+          <p className="font-medium">Delivery details</p>
+          <p className="mt-1">Courier: {courierInfo.provider}</p>
+          <p>Consignment number: <span className="font-medium tabular-nums">{courierInfo.consignmentNumber}</span></p>
+          {courierInfo.status && (
+            <p>
+              Latest courier status: <span className="font-medium">{courierInfo.status}</span>
+              {courierInfo.updatedAt && <span className="text-muted"> · updated {formatDateTime(courierInfo.updatedAt)}</span>}
+            </p>
+          )}
+          {order.shipment?.estimatedDelivery && <p>Estimated delivery: {order.shipment.estimatedDelivery}</p>}
+        </div>
+      ) : order.shipment && order.shipment.provider !== "CENTURY" && (order.shipment.trackingNumber || order.shipment.courier) && (
         <div className="mx-auto mt-10 max-w-3xl border border-line bg-white p-5 text-[14px]">
           <p className="font-medium">Delivery details</p>
           {order.shipment.courier && <p className="mt-1">Courier: {order.shipment.courier}</p>}

@@ -13,7 +13,7 @@ const url = process.env.TEST_DATABASE_URL!;
 if (!url || !/test/i.test(new URL(url).pathname)) throw new Error("TEST_DATABASE_URL must point to a *test* database");
 const env = { ...process.env, DATABASE_URL: url };
 execSync("npx prisma migrate deploy", { stdio: "inherit", env });
-execSync("npx tsx prisma/seed.ts", { stdio: "inherit", env });
+execSync("npx tsx prisma/seed.ts", { stdio: "inherit", env: { ...env, SEED_DEMO_PRODUCTS: "true" } }); // e2e flows need products to buy
 
 const u = new URL(url.replace(/^mysql:/, "mariadb:"));
 u.searchParams.set("allowPublicKeyRetrieval", "true");

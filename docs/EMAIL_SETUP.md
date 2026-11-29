@@ -22,16 +22,16 @@ The store sends branded HTML + plain-text emails through any SMTP provider using
 
 ## Option A — Hostinger email (recommended with the domain)
 
-1. hPanel → **Emails** → create a mailbox, e.g. `orders@malakandtradesuae.com`.
+1. hPanel → **Emails** → create a mailbox, e.g. `contact@malakandthreadsuae.com`.
 2. Settings:
    ```
    SMTP_HOST="smtp.hostinger.com"
    SMTP_PORT="465"
    SMTP_SECURE="true"
-   SMTP_USER="orders@malakandtradesuae.com"
+   SMTP_USER="contact@malakandthreadsuae.com"
    SMTP_PASSWORD="<mailbox password>"
-   EMAIL_FROM="MALAKAND THREADS <orders@malakandtradesuae.com>"
-   ADMIN_NOTIFICATION_EMAIL="malakantradesuae@gmail.com"
+   EMAIL_FROM="MALAKAND THREADS <contact@malakandthreadsuae.com>"
+   ADMIN_NOTIFICATION_EMAIL="contact@malakandthreadsuae.com"
    ```
    (Confirm host/port in hPanel → Emails → *Configuration settings*.)
 3. In the DNS zone, ensure **SPF**, **DKIM** and **DMARC** records offered by Hostinger are enabled — otherwise emails may land in spam.

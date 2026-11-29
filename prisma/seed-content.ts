@@ -35,7 +35,7 @@ Founded in the UAE in 2025, MALAKAND THREADS is a solely women-owned brand for w
 
 ## Shop with confidence
 
-Have a question before you order? Message us on WhatsApp at +971 55 991 2484 or email malakantradesuae@gmail.com and a member of our team will help you choose.
+Have a question before you order? Message us on WhatsApp at +971 55 991 2484 or email contact@malakandthreadsuae.com and a member of our team will help you choose.
 
 ## A note on brands
 
@@ -77,7 +77,7 @@ Order and invoice records are kept for as long as required by UAE tax and commer
 
 ## Your rights
 
-You can ask to access, correct or delete your personal data, or to object to marketing. Signed-in customers can download their data and request account deletion from **My Account → Privacy**. You can also email malakantradesuae@gmail.com.
+You can ask to access, correct or delete your personal data, or to object to marketing. Signed-in customers can download their data and request account deletion from **My Account → Privacy**. You can also email contact@malakandthreadsuae.com.
 
 ## Cookies
 
@@ -85,7 +85,7 @@ See our [Cookie Policy](/cookie-policy).
 
 ## Contact
 
-MALAKAND THREADS · malakantradesuae@gmail.com · +971 55 991 2484`,
+MALAKAND THREADS · contact@malakandthreadsuae.com · +971 55 991 2484`,
   },
   {
     slug: "terms-and-conditions",
@@ -181,9 +181,13 @@ You may request a return within **7 days** of delivery.
 - For hygiene reasons, some items (for example items marked final sale) may not be returnable. This will be stated on the product page.
 - Damaged, faulty or incorrect items will always be accepted — please contact us within 48 hours of delivery with photos.
 
+## Red tag items
+
+Red tag dresses might have minor defects, any article with major defect only will be exchanged.
+
 ## How to request a return
 
-Message us on WhatsApp (+971 55 991 2484) or email malakantradesuae@gmail.com with your order number and photos of the item.
+Message us on WhatsApp (+971 55 991 2484) or email contact@malakandthreadsuae.com with your order number and photos of the item.
 
 ## Refunds
 
@@ -202,7 +206,7 @@ Your statutory rights under UAE consumer protection law are not affected.`,
     showInFooter: true,
     content: `## Cancelling your order
 
-You can cancel your order free of charge **before it is shipped**. Contact us on WhatsApp (+971 55 991 2484) or email malakantradesuae@gmail.com with your order number as soon as possible.
+You can cancel your order free of charge **before it is shipped**. Contact us on WhatsApp (+971 55 991 2484) or email contact@malakandthreadsuae.com with your order number as soon as possible.
 
 ## After dispatch
 

@@ -66,6 +66,9 @@ export async function createOrder(params: {
   const settings = await getSettings();
   if (input.paymentMethod === "COD" && !settings.codEnabled) throw new ApiError(400, "COD_DISABLED", "Cash on Delivery is currently unavailable");
 
+  // Identifies the customer for per-customer coupon limits: email, or phone for guests who skip email.
+  const customerKey = input.email || `tel:${input.phone}`;
+
   const order = await prisma.$transaction(
     async (tx) => {
       const quote = await buildQuote({
@@ -73,7 +76,7 @@ export async function createOrder(params: {
         couponCode: input.couponCode,
         emirate: input.emirate,
         paymentMethod: input.paymentMethod,
-        email: input.email,
+        email: customerKey,
         userId,
         db: tx,
       });
@@ -171,7 +174,7 @@ export async function createOrder(params: {
 
       if (coupon) {
         await tx.couponUsage.create({
-          data: { couponId: coupon.id, orderId: created.id, userId, email: input.email, discount: quote.totals.discount },
+          data: { couponId: coupon.id, orderId: created.id, userId, email: customerKey, discount: quote.totals.discount },
         });
       }
 

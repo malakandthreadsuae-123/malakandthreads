@@ -10,6 +10,7 @@ import { Logo } from "@/components/ui/primitives";
 import { WhatsAppIcon } from "@/components/ui/icons";
 import { useStore } from "@/components/providers/store";
 import { whatsappLink } from "@/lib/whatsapp";
+import { SocialLinks } from "./social-links";
 import { cn } from "@/lib/utils";
 import type { MenuBrand, MenuCategory } from "./header";
 
@@ -152,6 +153,12 @@ export function MobileMenu({ open, onClose, categories, brands }: { open: boolea
       </div>
 
       <div className="border-t border-line bg-white p-4">
+        <SocialLinks
+          social={settings.social}
+          className="mb-4 justify-center gap-3"
+          linkClassName="flex h-11 w-11 items-center justify-center rounded-full border border-line text-charcoal transition hover:border-charcoal"
+          iconClassName="h-5 w-5"
+        />
         <a href={whatsappLink(settings.whatsappNumber, settings.whatsappWelcomeMessage)} target="_blank" rel="noopener noreferrer" className="flex w-full items-center justify-center gap-2 rounded-none bg-charcoal py-3.5 text-[13px] font-semibold text-white">
           <WhatsAppIcon className="h-5 w-5" /> Chat with us on WhatsApp
         </a>

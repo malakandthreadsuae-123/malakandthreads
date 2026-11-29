@@ -63,6 +63,9 @@ const STATUS_TONE: Record<string, string> = {
   APPROVED: "bg-[#e6f4ec] text-[#2f6b4f]",
   REJECTED: "bg-[#fbe9e7] text-[#a3271f]",
   PUBLISHED: "bg-[#e6f4ec] text-[#2f6b4f]",
+  BOOKED: "bg-[#eef0ff] text-[#3b3f9e]",
+  REQUESTING: "bg-[#fff4e0] text-[#8a5a00]",
+  UNCERTAIN: "bg-[#fff4e0] text-[#8a5a00]",
 };
 
 export function StatusBadge({ status }: { status: string }) {

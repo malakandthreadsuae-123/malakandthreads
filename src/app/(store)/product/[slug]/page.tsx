@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { Info } from "lucide-react";
 import { deliveryNote } from "@/lib/delivery";
 import Link from "next/link";
 import { cache } from "react";
@@ -91,6 +92,14 @@ export default async function ProductPage({ params }: Props) {
               )}
             </div>
             {p.shortDescription && <p className="mt-5 text-[15px] leading-relaxed text-charcoal/80">{p.shortDescription}</p>}
+            {p.brand?.notice && (
+              <p className="mt-5 flex items-start gap-2.5 border border-gold/50 bg-gold/10 px-4 py-3 text-[13px] leading-relaxed text-charcoal" role="note">
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-gold-dark" aria-hidden />
+                <span>
+                  <strong className="font-medium">{p.brand.name}:</strong> {p.brand.notice}
+                </span>
+              </p>
+            )}
             <div className="mt-6">
               <ProductPurchase product={{ id: p.id, name: p.name, sku: p.sku, price: p.price, regularPrice: p.regularPrice, variants: p.variants }} productUrl={url} />
             </div>

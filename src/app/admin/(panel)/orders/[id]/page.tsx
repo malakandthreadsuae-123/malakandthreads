@@ -13,6 +13,9 @@ import { whatsappLink } from "@/lib/whatsapp";
 import { adminBtnOutline, Card, NoAccess, PageHeader, StatusBadge } from "@/components/admin/ui";
 import { CodPaymentButtons, OrderNoteForm, OrderStatusForm } from "@/components/admin/order-actions";
 import { WhatsAppIcon } from "@/components/ui/icons";
+import { CenturyShipmentPanel, type CenturyPanelShipment } from "@/components/admin/century-shipment";
+import { centuryConfig } from "@/lib/courier/century";
+import { bookingDefaults, CENTURY, COURIER_ELIGIBLE_STATUSES } from "@/lib/services/courier";
 
 export const metadata = { title: "Order" };
 
@@ -30,6 +33,35 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
   const onlinePending = o.paymentMethod === "STRIPE" && o.paymentStatus !== "PAID";
   const allowed = onlinePending ? TRANSITIONS[status].filter((s) => s === "CANCELLED") : TRANSITIONS[status].filter((s) => s !== "REFUNDED" || o.paymentStatus === "PAID");
   const waPhone = o.phone.replace(/[^0-9]/g, "");
+
+  // ── Century Express courier panel (all secrets stay server-side; only display data is passed down) ──
+  const cfg = centuryConfig();
+  const sh = o.shipment;
+  const isCentury = sh?.provider === CENTURY;
+  const courierEligible = !COURIER_ELIGIBLE_STATUSES.includes(status)
+    ? { ok: false, reason: status === "PENDING" ? "Confirm the order before booking a courier." : `Orders that are ${ORDER_STATUS_LABELS[status].toLowerCase()} cannot be booked with the courier.` }
+    : onlinePending
+      ? { ok: false, reason: "Online payment has not been confirmed for this order." }
+      : { ok: true };
+  const tracking = isCentury && sh?.trackingData && typeof sh.trackingData === "object" ? (sh.trackingData as unknown as CenturyPanelShipment["tracking"]) : null;
+  const panelShipment: CenturyPanelShipment | null = sh
+    ? {
+        bookingStatus: isCentury ? sh.bookingStatus : null,
+        consignmentNumber: isCentury ? sh.consignmentNumber : null,
+        providerEnv: sh.providerEnv,
+        bookedAt: sh.bookedAt?.toISOString() ?? null,
+        bookingAttempts: sh.bookingAttempts,
+        courierStatus: sh.courierStatus,
+        courierStatusRemark: sh.courierStatusRemark,
+        lastTrackedAt: sh.lastTrackedAt?.toISOString() ?? null,
+        lastError: sh.lastError,
+        lastErrorAt: sh.lastErrorAt?.toISOString() ?? null,
+        payload: isCentury && sh.bookingPayload && typeof sh.bookingPayload === "object" ? (sh.bookingPayload as Record<string, unknown>) : null,
+        tracking,
+        manualTrackingNumber: !isCentury && sh.trackingNumber ? sh.trackingNumber : null,
+      }
+    : null;
+  const defaults = (await bookingDefaults(o.id)) ?? { weightKg: null, city: emirateLabel(o.emirate), specialInstruction: "", codDue: null };
 
   return (
     <div>
@@ -103,6 +135,16 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
           </Card>
         </div>
         <div className="space-y-6">
+          <Card title="Courier">
+            <CenturyShipmentPanel
+              orderId={o.id}
+              config={cfg.ok ? { ok: true, env: cfg.config.env } : { ok: false, reason: cfg.reason }}
+              eligible={courierEligible}
+              canWrite={canWrite}
+              shipment={panelShipment}
+              defaults={defaults}
+            />
+          </Card>
           {canWrite && (
             <Card title="Update order">
               <OrderStatusForm
@@ -118,7 +160,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
           <Card title="Customer">
             <div className="text-[13.5px]">
               <p className="font-medium">{o.fullName}</p>
-              <p><a href={`mailto:${o.email}`} className="hover:underline">{o.email}</a></p>
+              {o.email ? <p><a href={`mailto:${o.email}`} className="hover:underline">{o.email}</a></p> : <p className="text-muted">No email given</p>}
               <p><a href={`tel:${o.phone}`} className="hover:underline">{o.phone}</a></p>
               {o.user && <Link href={`/admin/customers/${o.user.id}`} className="mt-2 inline-block text-[12px] underline">View customer account</Link>}
               {!o.user && <p className="mt-2 text-[12px] text-muted">Guest checkout</p>}

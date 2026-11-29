@@ -66,51 +66,6 @@ export function PromoBanners({ banners }: { banners: Banner[] }) {
   );
 }
 
-export function SeasonalSplit({ title, banners }: { title: string; banners: Banner[] }) {
-  if (!banners.length) return null;
-  const [main, ...rest] = banners;
-  return (
-    <section className="bg-sand py-20 sm:py-24" aria-label={title}>
-      <div className="container-luxe">
-        <Reveal>
-          <SectionHeading eyebrow="This Season" title={title} />
-        </Reveal>
-        <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
-          <Reveal>
-            <Link href={main.ctaHref || "/shop"} className="group relative block aspect-[4/5] overflow-hidden rounded-sm sm:aspect-[16/12] lg:aspect-auto lg:h-full lg:min-h-[560px]">
-              {main.imageUrl && <Image src={main.imageUrl} alt={main.imageAlt ?? main.title} fill sizes="(max-width: 1024px) 100vw, 60vw" className="object-cover transition-transform duration-[1400ms] group-hover:scale-105" />}
-              <div className="absolute inset-0 bg-gradient-to-t from-charcoal/80 to-transparent" aria-hidden />
-              <div className="absolute bottom-0 p-8 text-ivory sm:p-12">
-                {main.eyebrow && <p className="mb-3 text-[11px] uppercase tracking-[0.3em] text-gold">{main.eyebrow}</p>}
-                <h3 className="font-serif text-4xl sm:text-5xl">{main.title}</h3>
-                {main.subtitle && <p className="mt-3 max-w-md text-ivory/80">{main.subtitle}</p>}
-                {main.ctaLabel && <span className="btn-gold mt-7">{main.ctaLabel}</span>}
-              </div>
-            </Link>
-          </Reveal>
-          <div className="grid gap-6">
-            {rest.map((b, i) => (
-              <Reveal key={b.id} delay={0.1 + i * 0.1}>
-                <Link href={b.ctaHref || "/shop"} className="group grid grid-cols-[1fr_1.1fr] items-center gap-6 rounded-sm bg-white p-4 sm:p-5">
-                  <div className="relative aspect-[3/4] overflow-hidden rounded-sm bg-beige">
-                    {b.imageUrl && <Image src={b.imageUrl} alt={b.imageAlt ?? b.title} fill sizes="(max-width: 1024px) 45vw, 20vw" className="object-cover transition-transform duration-1000 group-hover:scale-105" />}
-                  </div>
-                  <div>
-                    {b.eyebrow && <p className="eyebrow mb-2">{b.eyebrow}</p>}
-                    <h3 className="font-serif text-2xl">{b.title}</h3>
-                    {b.subtitle && <p className="mt-2 text-[14px] text-muted">{b.subtitle}</p>}
-                    {b.ctaLabel && <span className="btn-ghost mt-5">{b.ctaLabel} <ArrowRight className="h-4 w-4" aria-hidden /></span>}
-                  </div>
-                </Link>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 export function BrandStrip({ title, subtitle, brands }: { title: string; subtitle?: string | null; brands: { name: string; slug: string; logo: string | null }[] }) {
   if (!brands.length) return null;
   return (

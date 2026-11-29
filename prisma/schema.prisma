@@ -278,6 +278,8 @@ model Brand {
   image          String?   @db.VarChar(500)
   description    String?   @db.Text
   content        String?   @db.Text
+  /// Short notice shown on the brand page and on every product of this brand (e.g. red-tag / defect policy).
+  notice         String?   @db.VarChar(500)
   isActive       Boolean   @default(true)
   isFeatured     Boolean   @default(false)
   /// Homepage hero slider: show this brand as a slide.
@@ -622,8 +624,40 @@ model Shipment {
   notes             String?   @db.VarChar(500)
   shippedAt         DateTime?
   deliveredAt       DateTime?
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+
+  // ── Courier API booking (Century Express). Null for manual shipments. ──
+  /// "CENTURY" when booked through the Century Express API
+  provider            String?               @db.VarChar(40)
+  /// "uat" or "live" — which Century environment the consignment was booked in
+  providerEnv         String?               @db.VarChar(10)
+  bookingStatus       CourierBookingStatus?
+  consignmentNumber   String?               @unique @db.VarChar(40)
+  /// What was sent to the courier (weight, pieces, material cost …) — admin only
+  bookingPayload      Json?
+  bookingRequestedAt  DateTime?
+  bookedAt            DateTime?
+  bookingAttempts     Int                   @default(0)
+  /// Latest status text exactly as returned by the courier (e.g. "Booking")
+  courierStatus       String?               @db.VarChar(80)
+  courierStatusRemark String?               @db.VarChar(500)
+  /// Trimmed tracking response (status list, depots …) — admin only, never sent to customers
+  trackingData        Json?
+  lastTrackedAt       DateTime?
+  lastError           String?               @db.VarChar(500)
+  lastErrorAt         DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([provider, bookingStatus])
+  @@index([courierStatus])
+}
+
+enum CourierBookingStatus {
+  REQUESTING // request in flight (acts as a lock against duplicate bookings)
+  BOOKED
+  FAILED // courier rejected the request — safe to retry
+  UNCERTAIN // no/invalid answer after sending — the consignment MAY exist; check before retrying
 }
 
 model ShippingRate {

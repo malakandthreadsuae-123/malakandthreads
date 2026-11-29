@@ -236,7 +236,7 @@ export async function getProductBySlug(slug: string) {
       updatedAt: true,
       brandId: true,
       categoryId: true,
-      brand: { select: { name: true, slug: true } },
+      brand: { select: { name: true, slug: true, notice: true } },
       category: { select: { name: true, slug: true, parent: { select: { name: true, slug: true } } } },
       images: { select: { id: true, url: true, alt: true, width: true, height: true }, orderBy: { sortOrder: "asc" } },
       variants: {

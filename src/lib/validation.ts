@@ -74,7 +74,8 @@ export const addressSchema = z.object({
 });
 
 export const checkoutSchema = z.object({
-  email: zEmail,
+  // Guest checkout: email is optional — name, phone and address are enough. "" means no email.
+  email: z.preprocess((v) => (v == null || (typeof v === "string" && v.trim() === "") ? "" : v), z.union([z.literal(""), zEmail])),
   fullName: zName,
   phone: zUaePhone,
   emirate: zEmirate,
@@ -261,6 +262,7 @@ export const brandInputSchema = z.object({
   image: zUrlOrPath,
   description: z.string().max(5000).optional().nullable(),
   content: z.string().max(20000).optional().nullable(),
+  notice: optStr(500),
   isActive: z.boolean().default(true),
   isFeatured: z.boolean().default(false),
   showInHero: z.boolean().default(false),

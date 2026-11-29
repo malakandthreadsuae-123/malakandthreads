@@ -1,0 +1,73 @@
+import { jsonRequest, resetCookies } from "../helpers/request-context";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { prisma } from "@/lib/db";
+import { checkoutSchema } from "@/lib/validation";
+import { createOrder } from "@/lib/services/orders";
+import { resetRateLimit } from "@/lib/rate-limit";
+import * as cartItems from "@/app/api/cart/items/route";
+import * as checkoutRoute from "@/app/api/checkout/route";
+import * as trackRoute from "@/app/api/orders/track/route";
+import { baseSeed, checkoutInput, makeProduct } from "../helpers/fixtures";
+
+const RUN = Date.now().toString(36).toUpperCase();
+
+beforeAll(async () => {
+  await baseSeed();
+});
+beforeEach(() => {
+  resetCookies();
+  for (const k of ["track", "checkout", "cart"]) resetRateLimit(`${k}:unknown`);
+});
+
+describe("guest checkout without an account or email", () => {
+  it("accepts an empty email but still validates a real one", () => {
+    expect(checkoutSchema.parse(checkoutInput({ email: "" })).email).toBe("");
+    expect(checkoutSchema.parse(checkoutInput({ email: undefined })).email).toBe("");
+    expect(checkoutSchema.parse(checkoutInput({ email: "  " })).email).toBe("");
+    expect(checkoutSchema.safeParse(checkoutInput({ email: "not-an-email" })).success).toBe(false);
+    expect(checkoutSchema.safeParse(checkoutInput({ email: "", phone: "" })).success).toBe(false); // phone stays required
+  });
+
+  it("places a COD order with only name, phone and address", async () => {
+    const p = await makeProduct({ price: 10000, stock: 5 });
+    const add = await cartItems.POST(jsonRequest("/api/cart/items", "POST", { variantId: p.variants[0].id, quantity: 1 }), undefined as never);
+    expect(add.status).toBe(200);
+    const res = await checkoutRoute.POST(jsonRequest("/api/checkout", "POST", checkoutInput({ email: "", fullName: "Guest Shopper", phone: "0501112233" })), undefined as never);
+    const body = await res.json();
+    expect(res.status).toBe(201);
+    const order = await prisma.order.findUniqueOrThrow({ where: { orderNumber: body.data.orderNumber } });
+    expect(order).toMatchObject({ email: "", userId: null, fullName: "Guest Shopper", paymentMethod: "COD" });
+  });
+
+  it("lets a guest track the order with order number + phone (any UAE format), but not with a wrong phone", async () => {
+    const p = await makeProduct({ stock: 5 });
+    const o = await createOrder({ input: checkoutSchema.parse(checkoutInput({ email: "", phone: "050 444 5566" })), items: [{ variantId: p.variants[0].id, quantity: 1 }], userId: null, ip: null });
+    for (const contact of ["0504445566", "+971504445566", "971 50 444 5566"]) {
+      const r = await trackRoute.POST(jsonRequest("/api/orders/track", "POST", { orderNumber: o.orderNumber.toLowerCase(), contact }), undefined as never);
+      expect(r.status).toBe(200);
+      expect((await r.json()).data.url).toContain(`/order/${o.orderNumber}?t=`);
+    }
+    const bad = await trackRoute.POST(jsonRequest("/api/orders/track", "POST", { orderNumber: o.orderNumber, contact: "0509999999" }), undefined as never);
+    expect(bad.status).toBe(404);
+    // an order without email can never be matched by an email
+    const noMail = await trackRoute.POST(jsonRequest("/api/orders/track", "POST", { orderNumber: o.orderNumber, contact: "x@example.test" }), undefined as never);
+    expect(noMail.status).toBe(404);
+  });
+
+  it("still tracks by email (old form field name included)", async () => {
+    const p = await makeProduct({ stock: 5 });
+    const o = await createOrder({ input: checkoutSchema.parse(checkoutInput({ email: `track-${RUN}@example.test` })), items: [{ variantId: p.variants[0].id, quantity: 1 }], userId: null, ip: null });
+    const r = await trackRoute.POST(jsonRequest("/api/orders/track", "POST", { orderNumber: o.orderNumber, email: `TRACK-${RUN}@example.test` }), undefined as never);
+    expect(r.status).toBe(200);
+  });
+
+  it("enforces per-customer coupon limits for email-less guests by phone", async () => {
+    await prisma.coupon.create({ data: { code: `GUEST-${RUN}`, type: "FIXED", value: 1000, perCustomerLimit: 1, isActive: true } });
+    const p = await makeProduct({ price: 10000, stock: 10 });
+    const item = [{ variantId: p.variants[0].id, quantity: 1 }];
+    const input = (phone: string) => checkoutSchema.parse(checkoutInput({ email: "", phone, couponCode: `GUEST-${RUN}` }));
+    await createOrder({ input: input("0507770001"), items: item, userId: null, ip: null });
+    await expect(createOrder({ input: input("0507770001"), items: item, userId: null, ip: null })).rejects.toMatchObject({ code: "COUPON_INVALID" });
+    await expect(createOrder({ input: input("0507770002"), items: item, userId: null, ip: null })).resolves.toBeTruthy();
+  });
+});

@@ -14,7 +14,8 @@ import { Hero, type HeroData } from "@/components/store/hero";
 import { ProductCarousel } from "@/components/store/product-carousel";
 import { Reveal } from "@/components/ui/reveal";
 import { JsonLd, SectionHeading } from "@/components/ui/primitives";
-import { Gallery, NewsletterBand, PromoBanners, SeasonalSplit, ServicePromise, WhatsAppBand } from "@/components/store/home-sections";
+import { Gallery, NewsletterBand, PromoBanners, ServicePromise, WhatsAppBand } from "@/components/store/home-sections";
+import { SeasonIndex } from "@/components/store/season-index";
 import { CategoryCircles, ProductTabs } from "@/components/store/home-extra";
 import { CategorySpotlight, ShopByPrice, TrustStrip } from "@/components/store/home-editorial";
 import { BrandWall } from "@/components/store/brand-wall";
@@ -122,8 +123,11 @@ export default async function HomePage() {
           return <ShopByPrice key={s.key} title={s.title} />;
         case "promo_banners":
           return <PromoBanners key={s.key} banners={await getBanners("PROMO")} />;
-        case "seasonal":
-          return <SeasonalSplit key={s.key} title={s.title} banners={await getBanners("SEASONAL")} />;
+        case "seasonal": {
+          const banners = await getBanners("SEASONAL");
+          const items = banners.slice(0, 6).map((b) => ({ id: b.id, title: b.title, eyebrow: b.eyebrow, subtitle: b.subtitle, imageUrl: b.imageUrl, imageAlt: b.imageAlt, ctaLabel: b.ctaLabel, href: b.ctaHref || "/category/seasonal-collections" }));
+          return <SeasonIndex key={s.key} title={s.title} subtitle={s.subtitle} items={items} />;
+        }
         case "brands": {
           const brands = await getBrandCards({ featuredOnly: true, take: 8 });
           return <BrandWall key={s.key} title={s.title} subtitle={s.subtitle} brands={brands} />;

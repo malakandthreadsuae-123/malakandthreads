@@ -64,7 +64,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   stripeEnabled: true,
   announcement: "Delivery charges 17 dirham across UAE (charges may vary according to your location) · Cash on Delivery available",
   announcementEnabled: true,
-  social: { instagram: "", facebook: "", tiktok: "", youtube: "", pinterest: "" },
+  social: { instagram: "https://www.instagram.com/malakandthreadsuae", facebook: "https://www.facebook.com/share/1JXZEFZCpf/", tiktok: "https://www.tiktok.com/@malakandthreadsuae", youtube: "", pinterest: "" },
   seo: {
     defaultTitle: "MALAKAND THREADS | Premium Women's Fashion Online in the UAE",
     titleTemplate: "%s | MALAKAND THREADS",
@@ -156,6 +156,7 @@ export function publicSettings(s: SiteSettings) {
     deliveryFee: s.defaultShippingFee,
     codEnabled: s.codEnabled,
     stripeEnabled: s.stripeEnabled && Boolean(process.env.STRIPE_SECRET_KEY),
+    social: { instagram: s.social.instagram, facebook: s.social.facebook, tiktok: s.social.tiktok, youtube: s.social.youtube },
   };
 }
 export type PublicSettings = ReturnType<typeof publicSettings>;

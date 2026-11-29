@@ -16,7 +16,7 @@ function layout(title: string, bodyHtml: string, preheader = "") {
 <tr><td style="padding:32px 28px;font-size:15px;line-height:1.6">${bodyHtml}</td></tr>
 <tr><td style="padding:20px 28px;background:#FFFFFF;font-size:12px;color:#6b6b6b;text-align:center;line-height:1.6">
 MALAKAND THREADS · Premium fashion in the UAE<br>
-WhatsApp / Phone: +971 55 991 2484 · <a href="mailto:malakantradesuae@gmail.com" style="color:#0A0A0A">malakantradesuae@gmail.com</a><br>
+WhatsApp / Phone: +971 55 991 2484 · <a href="mailto:contact@malakandthreadsuae.com" style="color:#0A0A0A">contact@malakandthreadsuae.com</a><br>
 <a href="${absoluteUrl("/")}" style="color:#0A0A0A">${esc(absoluteUrl("/").replace(/^https?:\/\//, "").replace(/\/$/, ""))}</a></td></tr>
 </table></td></tr></table></body></html>`;
 }
@@ -182,7 +182,7 @@ export function adminNewOrderEmail(to: string, o: OrderEmailData) {
     "admin_new_order",
     to,
     `New order ${o.orderNumber} — ${formatAED(o.total)} (${o.paymentMethod})`,
-    `${h1("New order received")}<p><strong>${esc(o.orderNumber)}</strong> from ${esc(o.fullName)} (${esc(o.email)}, ${esc(o.phone)})</p>${orderTable(o)}${button(absoluteUrl(`/admin/orders`), "Open admin dashboard")}`,
+    `${h1("New order received")}<p><strong>${esc(o.orderNumber)}</strong> from ${esc(o.fullName)} (${o.email ? `${esc(o.email)}, ` : "guest, "}${esc(o.phone)})</p>${orderTable(o)}${button(absoluteUrl(`/admin/orders`), "Open admin dashboard")}`,
   );
 }
 

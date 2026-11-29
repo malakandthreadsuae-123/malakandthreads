@@ -4,7 +4,7 @@ import { TrackOrderForm } from "./track-form";
 
 export const metadata = buildMetadata({
   title: "Track Your Order",
-  description: "Track your MALAKAND THREADS order with your order number and email address.",
+  description: "Track your MALAKAND THREADS order with your order number and phone number or email.",
   path: "/track-order",
 });
 
@@ -15,7 +15,7 @@ export default function TrackOrderPage() {
       <header className="py-12 text-center">
         <p className="eyebrow mb-3">Order Status</p>
         <h1 className="text-4xl">Track your order</h1>
-        <p className="mt-3 text-[15px] text-muted">Enter the order number from your confirmation email (e.g. MT-251126-ABCDE) and the email you used at checkout.</p>
+        <p className="mt-3 text-[15px] text-muted">Enter your order number (e.g. MT-251126-ABCDE) and the phone number or email you used at checkout. No account needed.</p>
       </header>
       <TrackOrderForm />
     </div>

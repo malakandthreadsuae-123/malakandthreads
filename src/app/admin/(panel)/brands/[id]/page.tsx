@@ -17,6 +17,7 @@ const fields: FieldDef[] = [
   { name: "heroTagline", label: "Hero tagline (optional)", type: "text", max: 200, help: "One short line under the brand name, e.g. “Festive edit — embroidered chiffon & lawn”." },
   { name: "heroLink", label: "Hero button link (optional)", type: "text", help: "Leave empty to open this brand's page. Or e.g. /category/shawls or /sale." },
   { name: "description", label: "Description", type: "textarea", rows: 3, help: "Do not claim official partnership or authorisation unless it is verified." },
+  { name: "notice", label: "Notice for customers (optional)", type: "textarea", rows: 2, max: 500, help: "Shown in a highlighted box on this brand's page and on every product of this brand — e.g. red tag / defect / exchange rules." },
   { name: "content", label: "SEO content (Markdown)", type: "markdown" },
   { name: "seoTitle", label: "SEO title", type: "text", max: 160 },
   { name: "seoDescription", label: "Meta description", type: "textarea", rows: 2, max: 320 },
@@ -43,7 +44,7 @@ export default async function BrandEdit({ params }: { params: Promise<{ id: stri
           redirectTo="/admin/brands"
           deleteEndpoint={isNew ? undefined : `/api/admin/brands/${id}`}
           initial={{
-            name: b?.name ?? "", slug: b?.slug ?? "", logo: b?.logo ?? "", image: b?.image ?? "", description: b?.description ?? "", content: b?.content ?? "",
+            name: b?.name ?? "", slug: b?.slug ?? "", logo: b?.logo ?? "", image: b?.image ?? "", description: b?.description ?? "", notice: b?.notice ?? "", content: b?.content ?? "",
             seoTitle: b?.seoTitle ?? "", seoDescription: b?.seoDescription ?? "", sortOrder: b?.sortOrder ?? 0, isActive: b?.isActive ?? true, isFeatured: b?.isFeatured ?? false, showInHero: b?.showInHero ?? false, heroImage: b?.heroImage ?? "", heroTagline: b?.heroTagline ?? "", heroLink: b?.heroLink ?? "",
           }}
         />

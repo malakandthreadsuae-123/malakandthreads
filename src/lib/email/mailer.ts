@@ -32,13 +32,14 @@ export type EmailMessage = { to: string; subject: string; html: string; text: st
  * failures must not break checkout or order processing.
  */
 export async function sendEmail(msg: EmailMessage): Promise<boolean> {
+  if (!msg.to?.trim()) return false; // guest checkout without an email address
   const t = getTransporter();
   let status = "LOGGED";
   let error: string | null = null;
   try {
     if (t) {
       await t.sendMail({
-        from: process.env.EMAIL_FROM || "MALAKAND THREADS <malakantradesuae@gmail.com>",
+        from: process.env.EMAIL_FROM || "MALAKAND THREADS <contact@malakandthreadsuae.com>",
         to: msg.to,
         subject: msg.subject,
         html: msg.html,

@@ -31,7 +31,7 @@ export async function createCheckoutSession(order: {
   return stripe().checkout.sessions.create({
     mode: "payment",
     client_reference_id: order.id,
-    customer_email: order.email,
+    customer_email: order.email || undefined,
     currency: "aed",
     line_items: [
       {

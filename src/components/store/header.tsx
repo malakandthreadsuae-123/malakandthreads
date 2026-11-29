@@ -12,6 +12,7 @@ import { useStore } from "@/components/providers/store";
 import { whatsappLink } from "@/lib/whatsapp";
 import { SearchOverlay } from "./search-overlay";
 import { MobileMenu } from "./mobile-menu";
+import { SocialLinks } from "./social-links";
 import { cn } from "@/lib/utils";
 import { deliveryNote } from "@/lib/delivery";
 
@@ -138,6 +139,7 @@ export function Header({ categories, brands }: { categories: MenuCategory[]; bra
             </AnimatePresence>
           </div>
           <nav aria-label="Utility" className="flex items-center gap-6 justify-self-end">
+            <SocialLinks social={settings.social} className="gap-3.5" linkClassName="block text-ivory/75 transition-colors hover:text-gold" iconClassName="h-3.5 w-3.5" />
             <Link href="/contact" className="transition-colors hover:text-gold">Contact</Link>
             <a href={whatsappLink(settings.whatsappNumber, settings.whatsappWelcomeMessage)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-gold transition-colors hover:text-ivory">
               <WhatsAppIcon className="h-3.5 w-3.5" /> {settings.contactPhone}

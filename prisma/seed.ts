@@ -30,7 +30,8 @@ const CATEGORIES: {
   seoTitle: string;
   seoDescription: string;
   content?: string;
-  children?: { name: string; slug: string; description: string; image?: string }[];
+  showInMenu?: boolean;
+  children?: { name: string; slug: string; description: string; image?: string; showInMenu?: boolean }[];
 }[] = [
   {
     name: "Women's Dresses",
@@ -115,22 +116,33 @@ From structured top-handle bags for the office to hands-free crossbody bags for 
   {
     name: "Seasonal Collections",
     slug: "seasonal-collections",
+    showInMenu: false, // hidden from the navigation bar (still in the footer and the homepage season section)
     image: "/images/demo/dress-05.webp",
     description: "Edits for winter, Eid and festive seasons in the UAE.",
     seoTitle: "Seasonal Fashion Collections – Winter & Festive Edits",
     seoDescription: "Seasonal women's fashion collections for the UAE: winter layers, Eid and festive outfits, shawls and bags.",
+    children: [
+      { name: "Eid Collection", slug: "eid-collection", image: "/images/demo/dress-07.webp", description: "Eid outfits — embellished abayas, formal suits and statement pieces for Eid in the UAE.", showInMenu: false },
+      { name: "Summer Collection", slug: "summer-collection", image: "/images/demo/dress-12.webp", description: "Breathable lawn and cotton pieces for UAE summers.", showInMenu: false },
+      { name: "Winter Collection", slug: "winter-collection", image: "/images/demo/shawl-02.webp", description: "Shawls and warm layers for UAE winters.", showInMenu: false },
+    ],
   },
 ];
 
+const KHAADI_NOTICE = "Red tag dresses might have minor defects, any article with major defect only will be exchanged.";
 const BRANDS = [
-  { name: "Khaadi", slug: "khaadi", image: "/images/demo/dress-05.webp" },
-  { name: "Beechtree", slug: "beechtree", image: "/images/demo/dress-03.webp" },
+  { name: "Khaadi (Red Tags)", slug: "khaadi", image: "/images/demo/dress-05.webp" },
   { name: "Sapphire", slug: "sapphire", image: "/images/demo/dress-08.webp" },
-  { name: "Kayseria", slug: "kayseria", image: "/images/demo/dress-07.webp" },
   { name: "Zellbury", slug: "zellbury", image: "/images/demo/shawl-07.webp" },
+  { name: "Beechtree", slug: "beechtree", image: "/images/demo/dress-03.webp" },
+  { name: "Ethnic", slug: "ethnic", image: "/images/demo/dress-02.webp" },
   { name: "Edenrobe", slug: "edenrobe", image: "/images/demo/dress-10.webp" },
-  { name: "Alkaram Studio", slug: "alkaram-studio", image: "/images/demo/dress-09.webp" },
+  { name: "Saya", slug: "saya", image: "/images/demo/dress-06.webp" },
+  { name: "J.", slug: "j", image: "/images/demo/dress-11.webp" },
   { name: "Bonanza Satrangi", slug: "bonanza-satrangi", image: "/images/demo/shawl-04.webp" },
+  { name: "Al Karam", slug: "alkaram-studio", image: "/images/demo/dress-09.webp" },
+  { name: "Bin Saeed", slug: "bin-saeed", image: "/images/demo/dress-12.webp" },
+  { name: "Random Brands Collection", slug: "random-brands-collection", image: "/images/demo/editorial-02.webp" },
 ];
 
 // ───────────── Demo products ─────────────
@@ -190,17 +202,17 @@ const PRODUCTS: DemoProduct[] = [
 
 const HOMEPAGE_SECTIONS: { key: string; title: string; subtitle?: string; sortOrder: number; isEnabled?: boolean; config?: object }[] = [
   { key: "hero", title: "Hero", sortOrder: 0 },
-  { key: "categories", title: "Shop by Category", sortOrder: 2, config: { slugs: ["bags", "womens-dresses", "shawls", "random-collections"], labels: { "womens-dresses": "Girl Dress", "random-collections": "Random Collection" } } },
+  { key: "categories", title: "Shop by Category", sortOrder: 2, config: { slugs: ["womens-dresses", "shawls", "bags", "random-collections"], labels: { "womens-dresses": "Girls Wear", "random-collections": "Random Collection" } } },
   { key: "trust_strip", title: "Why shop with us", sortOrder: 40, isEnabled: false },
   { key: "product_tabs", title: "Shop the Latest", subtitle: "New arrivals, customer favourites and what's trending now", sortOrder: 3, config: { limit: 8 } },
   { key: "video_story", title: "The Embroidered Edit", subtitle: "Hand-finished embroidery, soft drape and heirloom detail — pieces made to be noticed.", sortOrder: 5, config: { video: "/videos/story-embroidered.mp4", poster: "/images/story-embroidered.webp", href: "/category/womens-clothing", cta: "Discover the edit" } },
   { key: "promo_banners", title: "Promotions", sortOrder: 30, isEnabled: false },
-  { key: "dresses", title: "Women's Dresses", subtitle: "Maxi, festive and everyday dresses", sortOrder: 4, config: { category: "womens-dresses" } },
+  { key: "dresses", title: "Women's Dresses", subtitle: "Maxi, festive and everyday dresses", sortOrder: 4, isEnabled: false, config: { category: "womens-dresses" } },
   { key: "shop_by_price", title: "Shop by Budget", sortOrder: 31, isEnabled: false },
   { key: "shawls", title: "Premium Shawls", subtitle: "Soft layers for cool evenings", sortOrder: 6, config: { category: "shawls" } },
   { key: "brands", title: "Brand Collections", subtitle: "Explore collections by label", sortOrder: 37, isEnabled: false },
   { key: "bags", title: "Fashion Bags", subtitle: "From desk to dinner", sortOrder: 8, config: { category: "bags" } },
-  { key: "seasonal", title: "Seasonal Collections", sortOrder: 32, isEnabled: false },
+  { key: "seasonal", title: "Seasonal Collections", subtitle: "Dressed for every season in the UAE", sortOrder: 1, isEnabled: true },
   { key: "featured", title: "Featured Pieces", subtitle: "Hand-picked by our stylists", sortOrder: 33, isEnabled: false, config: { limit: 8 } },
   { key: "testimonials", title: "Customer Feedback", subtitle: "Real words from our customers — on the website and on WhatsApp.", sortOrder: 11 },
   { key: "faq", title: "Frequently Asked Questions", subtitle: "Delivery, payment, wholesale and more — quick answers to what customers ask us most.", sortOrder: 10, config: { limit: 6 } },
@@ -252,14 +264,40 @@ async function main() {
   for (const c of CATEGORIES) {
     const parent = await prisma.category.upsert({
       where: { slug: c.slug },
-      create: { name: c.name, slug: c.slug, image: c.image, description: c.description, content: c.content, seoTitle: c.seoTitle, seoDescription: c.seoDescription, sortOrder: order++ },
+      create: { name: c.name, slug: c.slug, showInMenu: c.showInMenu ?? true, image: c.image, description: c.description, content: c.content, seoTitle: c.seoTitle, seoDescription: c.seoDescription, sortOrder: order++ },
       update: {},
     });
     let childOrder = 0;
     for (const ch of c.children ?? []) {
       await prisma.category.upsert({
         where: { slug: ch.slug },
-        create: { name: ch.name, slug: ch.slug, image: ch.image, description: ch.description, parentId: parent.id, sortOrder: childOrder++, seoTitle: `${ch.name} Online in the UAE`, seoDescription: `${ch.description} Shop ${ch.name.toLowerCase()} online in the UAE with prices in AED and Cash on Delivery.` },
+        create: { name: ch.name, slug: ch.slug, image: ch.image, description: ch.description, parentId: parent.id, showInMenu: ch.showInMenu ?? true, sortOrder: childOrder++, seoTitle: `${ch.name} Online in the UAE`, seoDescription: `${ch.description} Shop ${ch.name.toLowerCase()} online in the UAE with prices in AED and Cash on Delivery.` },
+        update: {},
+      });
+    }
+  }
+
+  // Brand sub-collections: a category with the brand's slug (under Branded Collections) whose children show as tabs on the brand page.
+  const branded = await prisma.category.findUnique({ where: { slug: "branded-collections" } });
+  if (branded) {
+    const khaadiCat = await prisma.category.upsert({
+      where: { slug: "khaadi" },
+      create: { name: "Khaadi", slug: "khaadi", parentId: branded.id, showInMenu: false, description: "Khaadi (Red Tags) pieces available from MALAKAND THREADS in the UAE.", seoTitle: "Khaadi Collection UAE" },
+      update: {},
+    });
+    for (const [i, kind] of ["Printed", "Embroidered"].entries()) {
+      await prisma.category.upsert({
+        where: { slug: `khaadi-${kind.toLowerCase()}-collection` },
+        create: {
+          name: `${kind} Collection`,
+          slug: `khaadi-${kind.toLowerCase()}-collection`,
+          parentId: khaadiCat.id,
+          sortOrder: i,
+          showInMenu: false,
+          description: `Khaadi (Red Tags) ${kind.toLowerCase()} pieces.`,
+          seoTitle: `Khaadi ${kind} Collection UAE`,
+          seoDescription: `Shop the Khaadi (Red Tags) ${kind.toLowerCase()} collection at MALAKAND THREADS in the UAE. Prices in AED with Cash on Delivery.`,
+        },
         update: {},
       });
     }
@@ -276,6 +314,7 @@ async function main() {
         sortOrder: i,
         isFeatured: true,
         showInHero: true,
+        ...(b.slug === "khaadi" ? { notice: KHAADI_NOTICE, heroTagline: KHAADI_NOTICE } : {}),
         description: `Browse ${b.name} label pieces available from MALAKAND THREADS in the UAE. MALAKAND THREADS is an independent retailer and is not an official ${b.name} store or authorised distributor unless stated on the product page.`,
         seoTitle: `${b.name} Collection UAE`,
         seoDescription: `Shop ${b.name} label women's fashion available from MALAKAND THREADS in the UAE. Prices in AED with Cash on Delivery.`,
@@ -284,6 +323,11 @@ async function main() {
     });
   }
 
+  // Demo products (stock photography) are NOT part of the real store. They are only created when
+  // SEED_DEMO_PRODUCTS=true (used by the end-to-end test database).
+  if (process.env.SEED_DEMO_PRODUCTS === "true") await seedDemoProducts();
+
+  async function seedDemoProducts() {
   console.log("Seeding demo products…");
   const cats = new Map((await prisma.category.findMany({ select: { id: true, slug: true } })).map((c) => [c.slug, c.id]));
   const parentOf = new Map(
@@ -350,6 +394,7 @@ async function main() {
     created++;
   }
   console.log(`✔ ${created} demo products created`);
+  }
 
   console.log("Seeding homepage, banners & settings…");
   for (const s of HOMEPAGE_SECTIONS) {
@@ -379,8 +424,10 @@ async function main() {
         },
         { placement: "PROMO", eyebrow: "The Shawl Edit", title: "Soft Layers for Cool Evenings", subtitle: "Pashmina-style wraps, printed scarves and everyday hijabs.", imageUrl: "/images/demo/shawl-07.webp", imageAlt: "Colourful paisley shawls hanging in a row", ctaLabel: "Shop Shawls", ctaHref: "/category/shawls", sortOrder: 0 },
         { placement: "PROMO", eyebrow: "Bags of the Season", title: "Carry It Beautifully", subtitle: "Structured top-handles, totes and crossbody bags.", imageUrl: "/images/demo/bag-02.webp", imageAlt: "Red structured top-handle handbag", ctaLabel: "Shop Bags", ctaHref: "/category/bags", sortOrder: 1 },
-        { placement: "SEASONAL", eyebrow: "Festive Edit", title: "Celebrate in Gold", subtitle: "Embellished gowns and statement ensembles for Eid and weddings.", imageUrl: "/images/demo/dress-05.webp", imageAlt: "Models in embellished gold festive gowns", ctaLabel: "Shop Festive", ctaHref: "/category/party-festive-wear", sortOrder: 0 },
-        { placement: "SEASONAL", eyebrow: "Winter Layers", title: "Wrapped in Warmth", subtitle: "Tartan and paisley shawls for desert nights.", imageUrl: "/images/demo/shawl-02.webp", imageAlt: "Woman wearing a tartan shawl", ctaLabel: "Shop Winter Edit", ctaHref: "/category/seasonal-collections", sortOrder: 1 },
+        { placement: "SEASONAL", eyebrow: "Celebrate in style", title: "Eid Collection", subtitle: "Elegant embellished pieces for Eid mornings, family visits and dinners.", imageUrl: "/images/demo/dress-07.webp", imageAlt: "Black abaya with silver floral embellishment", ctaLabel: "Shop Eid", ctaHref: "/category/eid-collection", sortOrder: 0 },
+        { placement: "SEASONAL", eyebrow: "Celebrate in gold", title: "Festive Collection", subtitle: "Embellished gowns and statement ensembles for weddings and celebrations.", imageUrl: "/images/demo/dress-05.webp", imageAlt: "Models in embellished gold festive gowns", ctaLabel: "Shop Festive", ctaHref: "/category/party-festive-wear", sortOrder: 1 },
+        { placement: "SEASONAL", eyebrow: "Light & breezy", title: "Summer Collection", subtitle: "Breathable lawn and cotton pieces for UAE summers.", imageUrl: "/images/demo/dress-12.webp", imageAlt: "Woman in a light summer dress outdoors", ctaLabel: "Shop Summer", ctaHref: "/category/summer-collection", sortOrder: 2 },
+        { placement: "SEASONAL", eyebrow: "Wrapped in warmth", title: "Winter Collection", subtitle: "Tartan and paisley shawls and warm layers for cool desert nights.", imageUrl: "/images/demo/shawl-02.webp", imageAlt: "Woman wearing a tartan shawl", ctaLabel: "Shop Winter", ctaHref: "/category/winter-collection", sortOrder: 3 },
       ],
     });
   }

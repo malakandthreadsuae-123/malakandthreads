@@ -24,31 +24,41 @@ export function CouponBox() {
       </div>
     );
 
+  const apply = async () => {
+    if (!code.trim()) return;
+    setBusy(true);
+    const err = await applyCoupon(code.trim());
+    setBusy(false);
+    setError(err);
+    if (!err) setCode("");
+  };
+
   return (
-    <form
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (!code.trim()) return;
-        setBusy(true);
-        const err = await applyCoupon(code.trim());
-        setBusy(false);
-        setError(err);
-        if (!err) setCode("");
-      }}
-    >
+    // Not a <form>: the box sits inside the checkout form, and nested forms are invalid HTML (hydration error).
+    <div>
       <label htmlFor="coupon" className="label">
         Discount code
       </label>
       <div className="flex gap-2">
-        <input id="coupon" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} className="input uppercase" maxLength={50} autoComplete="off" aria-invalid={Boolean(error)} aria-describedby="coupon-err" />
-        <button type="submit" disabled={busy} className="btn-outline shrink-0 px-5">
+        <input
+          id="coupon"
+          value={code}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              void apply();
+            }
+          }}
+          className="input uppercase" maxLength={50} autoComplete="off" aria-invalid={Boolean(error)} aria-describedby="coupon-err" />
+        <button type="button" onClick={() => void apply()} disabled={busy} className="btn-outline shrink-0 px-5">
           Apply
         </button>
       </div>
       <p id="coupon-err" className="field-error" role="alert">
         {error ?? (cart?.coupon?.error ? cart.coupon.error : "")}
       </p>
-    </form>
+    </div>
   );
 }
 

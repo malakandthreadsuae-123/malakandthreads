@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Banknote, CreditCard, Lock, ShoppingBag } from "lucide-react";
+import { Banknote, CreditCard, Lock, ShoppingBag, UserRound } from "lucide-react";
 import { api, ClientApiError } from "@/lib/client-api";
 import { useStore, type CartData } from "@/components/providers/store";
 import { CouponBox, TotalsTable } from "@/components/store/order-summary";
@@ -125,18 +125,30 @@ export function CheckoutClient({ user, addresses, settings }: { user: { name: st
             </div>
           )}
 
-          <section aria-labelledby="co-contact">
-            <div className="mb-5 flex items-baseline justify-between">
-              <h2 id="co-contact" className="text-2xl">Contact</h2>
-              {!user && (
-                <Link href="/account/login?next=/checkout" className="text-[13px] underline">
-                  Sign in for faster checkout
-                </Link>
-              )}
+          {!user && (
+            <div className="flex flex-col gap-3 border border-gold/50 bg-gold/10 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="flex items-start gap-3 text-[14px]">
+                <UserRound className="mt-0.5 h-5 w-5 shrink-0 text-gold-dark" aria-hidden />
+                <span>
+                  <strong className="font-medium">Checkout as guest — no account needed.</strong>
+                  <span className="block text-[13px] text-muted">Just enter your name, phone number and delivery address below.</span>
+                </span>
+              </p>
+              <Link href="/account/login?next=/checkout" className="shrink-0 text-[13px] underline">
+                Have an account? Sign in
+              </Link>
             </div>
+          )}
+
+          <section aria-labelledby="co-contact">
+            <h2 id="co-contact" className="mb-5 text-2xl">Your details</h2>
             <div className="grid gap-5 sm:grid-cols-2">
-              <Field id="email" label="Email" type="email" inputMode="email" autoComplete="email" required value={form.email} onChange={set("email")} error={errors.email} half />
+              <Field id="fullName" label="Full name" autoComplete="name" required value={form.fullName} onChange={set("fullName")} error={errors.fullName} maxLength={120} half />
               <Field id="phone" label="UAE mobile number" type="tel" inputMode="tel" autoComplete="tel" placeholder="05X XXX XXXX" required value={form.phone} onChange={set("phone")} error={errors.phone} maxLength={20} half />
+              <div className="sm:col-span-2">
+                <Field id="email" label="Email" type="email" inputMode="email" autoComplete="email" required={Boolean(user)} value={form.email} onChange={set("email")} error={errors.email} placeholder={user ? undefined : "For your order confirmation"} />
+                {!user && <p className="mt-1.5 text-[12.5px] text-muted">Skip it if you like — you can track your order with your order number and phone number.</p>}
+              </div>
             </div>
           </section>
 
@@ -164,8 +176,7 @@ export function CheckoutClient({ user, addresses, settings }: { user: { name: st
               </div>
             )}
             <div className="grid gap-5 sm:grid-cols-2">
-              <Field id="fullName" label="Full name" autoComplete="name" required value={form.fullName} onChange={set("fullName")} error={errors.fullName} maxLength={120} />
-              <div>
+              <div className="sm:col-span-2">
                 <label htmlFor="co-emirate" className="label">
                   Emirate <span aria-hidden className="text-danger">*</span>
                 </label>
