@@ -24,7 +24,7 @@ export default async function BrandsPage() {
         {brands.map((b, i) => (
           <li key={b.id}>
             <Reveal delay={(i % 4) * 0.05}>
-              <BrandCard brand={b} />
+              <BrandCard brand={b} priority={i < 4} />
             </Reveal>
           </li>
         ))}

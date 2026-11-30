@@ -7,14 +7,14 @@ import { BackButton } from "./back-button";
 import { cn } from "@/lib/utils";
 
 /**
- * The official MALAKAND THREADS brush-script logo (public/brand/logo-black.png / logo-white.png,
+ * The official MALAKAND THREADS brush-script logo (public/brand/logo-black.webp / logo-white.webp,
  * made transparent from public/brand/logo-original.png). White version on dark backgrounds.
  */
 export function Logo({ light = false, className, priority = false }: { light?: boolean; className?: string; priority?: boolean }) {
   return (
     <span className={cn("relative inline-block h-9 w-[158px] select-none sm:h-11 sm:w-[194px]", className)}>
-      <Image src="/brand/logo-black.png" alt="MALAKAND THREADS" fill priority={priority} sizes="200px" className={cn("object-contain transition-opacity duration-500", light ? "opacity-0" : "opacity-100")} />
-      <Image src="/brand/logo-white.png" alt="" aria-hidden fill priority={priority} sizes="200px" className={cn("object-contain transition-opacity duration-500", light ? "opacity-100" : "opacity-0")} />
+      <Image src="/brand/logo-black.webp" alt="MALAKAND THREADS" fill priority={priority} sizes="200px" className={cn("object-contain transition-opacity duration-500", light ? "opacity-0" : "opacity-100")} />
+      <Image src="/brand/logo-white.webp" alt="" aria-hidden fill priority={priority} sizes="200px" className={cn("object-contain transition-opacity duration-500", light ? "opacity-100" : "opacity-0")} />
     </span>
   );
 }

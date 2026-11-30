@@ -50,7 +50,7 @@ export function VideoStory({ title, subtitle, video, poster, href, cta }: { titl
 
   return (
     <section ref={ref} aria-label={title} className="relative isolate my-6 flex min-h-[78svh] items-end overflow-hidden bg-charcoal sm:my-10 md:min-h-[86svh] md:items-center">
-      {poster && <Image src={poster} alt="" fill sizes="100vw" quality={70} className="-z-20 object-cover object-[45%_center]" />}
+      {poster && <Image src={poster} alt="" fill sizes="100vw" quality={75} className="-z-20 object-cover object-[45%_center]" />}
       {load && video && (
         <video
           ref={videoRef}

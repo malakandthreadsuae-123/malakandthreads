@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 
 // Loaded only when first opened — keeps them out of the initial JavaScript bundle.
 const SearchOverlay = dynamic(() => import("./search-overlay").then((m) => m.SearchOverlay), { ssr: false });
+import { preloadChrome, schedulePreloadChrome } from "./preload-chrome";
 const MobileMenu = dynamic(() => import("./mobile-menu").then((m) => m.MobileMenu), { ssr: false });
 import { deliveryNote } from "@/lib/delivery";
 
@@ -58,6 +59,8 @@ export function Header({ categories, brands }: { categories: MenuCategory[]; bra
   const [msg, setMsg] = useState(0);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const nav = buildNav(categories);
+
+  useEffect(() => schedulePreloadChrome(), []);
 
   useEffect(() => {
     const onScroll = () => {
@@ -169,7 +172,7 @@ export function Header({ categories, brands }: { categories: MenuCategory[]; bra
         {/* One clean row: logo · navigation · icons */}
         <div className={cn("container-luxe flex items-center gap-4 transition-[height] duration-300", compact ? "h-16" : "h-[72px] lg:h-20")}>
           <div className="flex flex-1 items-center lg:hidden">
-            <button type="button" onClick={() => setMobileOpen(true)} className="-ml-2 p-2" aria-label="Open menu" aria-expanded={mobileOpen}>
+            <button type="button" onClick={() => setMobileOpen(true)} onPointerEnter={preloadChrome} onTouchStart={preloadChrome} onFocus={preloadChrome} className="-ml-2 p-2" aria-label="Open menu" aria-expanded={mobileOpen}>
               <Menu className="h-6 w-6" />
             </button>
           </div>
@@ -229,7 +232,7 @@ export function Header({ categories, brands }: { categories: MenuCategory[]; bra
           </nav>
 
           <div className="flex flex-1 items-center justify-end gap-0.5 lg:flex-none">
-            <button type="button" onClick={() => setSearchOpen(true)} className={iconBtn} aria-label="Search products" title="Search (Ctrl K)">
+            <button type="button" onClick={() => setSearchOpen(true)} onPointerEnter={preloadChrome} onTouchStart={preloadChrome} onFocus={preloadChrome} className={iconBtn} aria-label="Search products" title="Search (Ctrl K)">
               <Search className="h-[19px] w-[19px]" strokeWidth={1.6} />
             </button>
             <Link href={customer ? "/account" : "/account/login"} className={cn(iconBtn, "hidden lg:flex")} aria-label={customer ? "My account" : "Sign in"}>
@@ -239,7 +242,7 @@ export function Header({ categories, brands }: { categories: MenuCategory[]; bra
               <Heart className="h-[19px] w-[19px]" strokeWidth={1.6} />
               {wishlist.size > 0 && <span className={cn(badge, "bg-gold text-charcoal")}>{wishlist.size}</span>}
             </Link>
-            <button type="button" onClick={() => setCartOpen(true)} className={cn(iconBtn, "-mr-2 lg:mr-0")} aria-label={`Shopping bag (${count} items)`}>
+            <button type="button" onClick={() => setCartOpen(true)} onPointerEnter={preloadChrome} onTouchStart={preloadChrome} onFocus={preloadChrome} className={cn(iconBtn, "-mr-2 lg:mr-0")} aria-label={`Shopping bag (${count} items)`}>
               <ShoppingBag className="h-[19px] w-[19px]" strokeWidth={1.6} />
               {count > 0 && (
                 <span key={count} className={cn(badge, "anim-pop", clear ? "bg-gold text-charcoal" : "bg-charcoal text-ivory")}>

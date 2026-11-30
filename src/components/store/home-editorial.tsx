@@ -108,13 +108,13 @@ export function ShopByPrice({ title }: { title: string }) {
 }
 
 /** One brand: photo (uploaded brand image or a product photo), logo, or a lettered tile as fallback. */
-export function BrandCard({ brand, sizes = "(max-width: 768px) 50vw, 25vw" }: { brand: BrandCardData; sizes?: string }) {
+export function BrandCard({ brand, sizes = "(max-width: 768px) 50vw, 25vw", priority = false }: { brand: BrandCardData; sizes?: string; priority?: boolean }) {
   return (
     <Link href={`/brands/${brand.slug}`} className="group block">
       <span className="relative block aspect-[4/5] overflow-hidden bg-charcoal">
         {brand.cover ? (
           <>
-            <Image src={brand.cover} alt={`${brand.name} collection`} fill sizes={sizes} className="object-cover transition-transform duration-[1200ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105" />
+            <Image src={brand.cover} alt={`${brand.name} collection`} fill sizes={sizes} priority={priority} className="object-cover transition-transform duration-[1200ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105" />
             <span className="absolute inset-0 bg-gradient-to-t from-ink/75 via-ink/5 to-transparent" aria-hidden />
           </>
         ) : brand.logo ? (

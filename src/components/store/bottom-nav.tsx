@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Heart, Home, LayoutGrid, Search, User } from "lucide-react";
 import { useStore } from "@/components/providers/store";
 import { cn } from "@/lib/utils";
+import { preloadChrome } from "./preload-chrome";
 
 /** App-style bottom tab bar for phones (hidden on checkout and ≥ lg screens). */
 export function BottomNav() {
@@ -19,10 +20,10 @@ export function BottomNav() {
         <Link href="/" className={cn(item, on("/") ? "text-charcoal" : "text-muted")} aria-current={on("/") ? "page" : undefined}>
           <Home className="h-[22px] w-[22px]" aria-hidden /> Home
         </Link>
-        <button type="button" onClick={() => window.dispatchEvent(new Event("mt:open-menu"))} className={cn(item, "text-muted")}>
+        <button type="button" onClick={() => window.dispatchEvent(new Event("mt:open-menu"))} onTouchStart={preloadChrome} onPointerEnter={preloadChrome} className={cn(item, "text-muted")}>
           <LayoutGrid className="h-[22px] w-[22px]" aria-hidden /> Categories
         </button>
-        <button type="button" onClick={() => window.dispatchEvent(new Event("mt:open-search"))} className={cn(item, "text-muted")}>
+        <button type="button" onClick={() => window.dispatchEvent(new Event("mt:open-search"))} onTouchStart={preloadChrome} onPointerEnter={preloadChrome} className={cn(item, "text-muted")}>
           <Search className="h-[22px] w-[22px]" aria-hidden /> Search
         </button>
         <Link href="/wishlist" className={cn(item, "relative", on("/wishlist") ? "text-charcoal" : "text-muted")}>

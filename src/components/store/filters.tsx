@@ -7,6 +7,7 @@ import dynamic from "next/dynamic";
 
 const Drawer = dynamic(() => import("@/components/ui/drawer").then((m) => m.Drawer), { ssr: false });
 import { SORT_OPTIONS } from "@/lib/constants";
+import { preloadChrome } from "./preload-chrome";
 import { cn } from "@/lib/utils";
 
 /** Filter options for the page being viewed (see getFacets), each with its product count. */
@@ -286,7 +287,7 @@ export function FilterSidebar({ facets, hideBrand, variant, resultCount }: { fac
           <FilterPanel facets={facets} hideBrand={hideBrand} showHeader />
         </aside>
       )}
-      <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-2 rounded-[3px] border border-line bg-white px-3.5 py-2 text-[13px] font-medium hover:border-charcoal lg:hidden">
+      <button type="button" onClick={() => setOpen(true)} onTouchStart={preloadChrome} onPointerEnter={preloadChrome} className="inline-flex items-center gap-2 rounded-[3px] border border-line bg-white px-3.5 py-2 text-[13px] font-medium hover:border-charcoal lg:hidden">
         <SlidersHorizontal className="h-4 w-4" aria-hidden /> Filter
         {activeCount > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-charcoal px-1.5 text-[10px] font-semibold text-ivory">{activeCount}</span>}
       </button>

@@ -23,21 +23,10 @@ export function ProductGallery({ images, name }: { images: Img[]; name: string }
   if (!images.length) return <div className="aspect-[3/4] bg-sand" />;
 
   return (
-    <div className="flex flex-col-reverse gap-4 lg:flex-row">
-      {images.length > 1 && (
-        <ul className="flex gap-3 overflow-x-auto lg:w-20 lg:flex-col" aria-label="Product images">
-          {images.map((img, i) => (
-            <li key={img.id} className="shrink-0">
-              <button type="button" onClick={() => show(i)} aria-label={`Show image ${i + 1}`} aria-current={i === index} className={cn("relative block h-24 w-[72px] overflow-hidden rounded-sm border-2 transition lg:h-[106px] lg:w-20", i === index ? "border-charcoal" : "border-transparent opacity-70 hover:opacity-100")}>
-                <Image src={img.url} alt="" fill sizes="80px" className="object-cover" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="relative flex-1">
+    <div className="flex flex-col gap-4 lg:flex-row">
+      <div className="relative w-full min-w-0 shrink-0 lg:w-auto lg:flex-1">
         <div
-          className="relative aspect-[3/4] cursor-zoom-in overflow-hidden rounded-sm bg-sand"
+          className="relative aspect-[3/4] w-full cursor-zoom-in overflow-hidden rounded-sm bg-sand"
           onMouseMove={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
             setZoom({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 });
@@ -72,6 +61,17 @@ export function ProductGallery({ images, name }: { images: Img[]; name: string }
           </>
         )}
       </div>
+      {images.length > 1 && (
+        <ul className="order-last flex min-h-24 shrink-0 gap-3 overflow-x-auto [scrollbar-width:none] lg:order-first lg:w-20 lg:flex-col [&::-webkit-scrollbar]:hidden" aria-label="Product images">
+          {images.map((img, i) => (
+            <li key={img.id} className="shrink-0">
+              <button type="button" onClick={() => show(i)} aria-label={`Show image ${i + 1}`} aria-current={i === index} className={cn("relative block h-24 w-[72px] overflow-hidden rounded-sm border-2 transition lg:h-[106px] lg:w-20", i === index ? "border-charcoal" : "border-transparent opacity-70 hover:opacity-100")}>
+                <Image src={img.url} alt="" fill sizes="80px" className="object-cover" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
 
         {lightbox && (
           <div

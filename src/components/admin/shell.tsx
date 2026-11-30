@@ -65,7 +65,7 @@ export function AdminShell({ user, children }: { user: { name: string; email: st
     <div className="flex h-full flex-col bg-charcoal text-ivory">
       <div className="flex items-center justify-between px-6 py-5">
         <Link href="/admin" className="block leading-none">
-          <Image src="/brand/logo-white.png" alt="MALAKAND THREADS admin" width={150} height={34} className="h-auto w-[150px]" priority />
+          <Image src="/brand/logo-white.webp" alt="MALAKAND THREADS admin" width={150} height={34} className="h-auto w-[150px]" priority />
           <span className="mt-1.5 block text-[9px] tracking-[0.5em] text-gold">ADMIN PANEL</span>
         </Link>
         <button type="button" className="p-1 lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu">
