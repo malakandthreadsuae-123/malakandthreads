@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Breadcrumbs, Price, Stars, EmptyState } from "@/components/ui/primitives";
+
+// Breadcrumbs include a Back button that uses the app router.
+const push = vi.fn();
+const back = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, back }), usePathname: () => "/" }));
 
 afterEach(cleanup);
 
@@ -26,6 +31,12 @@ describe("Breadcrumbs", () => {
     expect(screen.getByRole("link", { name: "Home" }).getAttribute("href")).toBe("/");
     const ld = container.querySelector('script[type="application/ld+json"]');
     expect(JSON.parse(ld!.innerHTML)["@type"]).toBe("BreadcrumbList");
+  });
+  it("has a Back button that opens the parent page when the visitor landed here directly", () => {
+    render(<Breadcrumbs items={[{ name: "Shop", path: "/shop" }, { name: "Shawls", path: "/category/shawls" }]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(push).toHaveBeenCalledWith("/shop");
+    expect(back).not.toHaveBeenCalled();
   });
 });
 

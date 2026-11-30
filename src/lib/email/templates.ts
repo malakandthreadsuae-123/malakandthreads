@@ -1,6 +1,6 @@
 import { formatAED } from "@/lib/money";
 import { absoluteUrl } from "@/lib/utils";
-import { deliveryCityLine, emirateLabel, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, type OrderStatusValue } from "@/lib/constants";
+import { deliveryCityLine, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, type OrderStatusValue } from "@/lib/constants";
 
 const esc = (s: string | null | undefined) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);

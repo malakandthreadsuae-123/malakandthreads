@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Suspense } from "react";
 import path from "node:path";
-import { AlertTriangle, ExternalLink, FileSpreadsheet, Home, MessageSquareQuote, Package, Plus, ShoppingCart } from "lucide-react";
+import { AlertTriangle, ExternalLink, FileSpreadsheet, Home, MessageSquareQuote, Plus, ShoppingCart } from "lucide-react";
 import { pageAdmin, type SP } from "@/lib/admin-page";
 import { PERMISSIONS } from "@/lib/auth/permissions";
 import { resolveRange } from "@/lib/services/admin-orders";

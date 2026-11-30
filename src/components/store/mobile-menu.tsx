@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion } from "@/lib/motion";
 import { ChevronDown, ChevronRight, Heart, HelpCircle, Mail, PackageSearch, Phone, Sparkles, Tag, User, X } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
 import { Logo } from "@/components/ui/primitives";

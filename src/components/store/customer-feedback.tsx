@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, BadgeCheck, Camera, ChevronLeft, ChevronRight, ImagePlus, Loader2, MessageCircle, PenLine, Quote, Star, X } from "lucide-react";
 import { api, ClientApiError } from "@/lib/client-api";
 import { Stars } from "@/components/ui/primitives";
@@ -133,7 +132,7 @@ function Lightbox({ images, index, onClose, onIndex }: { images: string[]; index
     onIndex((index + d + images.length) % images.length);
   };
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[200] flex items-center justify-center bg-ink/90 p-4" role="dialog" aria-modal="true" aria-label="Review photo" onClick={onClose}>
+    <div className="anim-fade-in fixed inset-0 z-[200] flex items-center justify-center bg-ink/90 p-4" role="dialog" aria-modal="true" aria-label="Review photo" onClick={onClose}>
       <button type="button" onClick={onClose} className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-ivory text-charcoal" aria-label="Close">
         <X className="h-5 w-5" aria-hidden />
       </button>
@@ -152,7 +151,7 @@ function Lightbox({ images, index, onClose, onIndex }: { images: string[]; index
       )}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={images[index]} alt={`Image ${index + 1} of ${images.length}`} className="max-h-[86vh] max-w-full object-contain" onClick={(e) => e.stopPropagation()} />
-    </motion.div>
+    </div>
   );
 }
 
@@ -400,8 +399,8 @@ export function CustomerFeedback({ title, subtitle, initial, hasMore: initialHas
       {mounted &&
         createPortal(
           <>
-            <AnimatePresence>{box && <Lightbox images={box.images} index={box.index} onClose={closeBox} onIndex={setBoxIndex} />}</AnimatePresence>
-            <AnimatePresence>{writing && <WriteReviewDialog onClose={closeWrite} onPosted={onPosted} />}</AnimatePresence>
+            {box && <Lightbox images={box.images} index={box.index} onClose={closeBox} onIndex={setBoxIndex} />}
+            {writing && <WriteReviewDialog onClose={closeWrite} onPosted={onPosted} />}
           </>,
           document.body,
         )}
@@ -476,16 +475,13 @@ function WriteReviewDialog({ onClose, onPosted }: { onClose: () => void; onPoste
   );
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[200] flex items-end justify-center bg-ink/70 sm:items-center sm:p-6" onClick={onClose}>
-      <motion.div
-        initial={{ y: 40, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        exit={{ y: 30, opacity: 0 }}
-        transition={{ type: "spring", bounce: 0.12, duration: 0.45 }}
+    <div className="anim-fade-in fixed inset-0 z-[200] flex items-end justify-center bg-ink/70 sm:items-center sm:p-6" onClick={onClose}>
+      <div
+        style={{ "--anim-from": "40px" } as React.CSSProperties}
         role="dialog"
         aria-modal="true"
         aria-labelledby="fb-dialog-title"
-        className="relative max-h-[94vh] w-full max-w-xl overflow-y-auto border-t-4 border-gold bg-white p-6 shadow-2xl sm:p-8"
+        className="anim-fade-up relative max-h-[94vh] w-full max-w-xl overflow-y-auto border-t-4 border-gold bg-white p-6 shadow-2xl sm:p-8"
         onClick={(e) => e.stopPropagation()}
       >
         <button type="button" onClick={onClose} className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-line text-charcoal hover:border-charcoal" aria-label="Close">
@@ -618,7 +614,7 @@ function WriteReviewDialog({ onClose, onPosted }: { onClose: () => void; onPoste
             </div>
           </form>
         )}
-      </motion.div>
-    </motion.div>
+      </div>
+    </div>
   );
 }

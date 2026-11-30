@@ -9,7 +9,7 @@ import { getSettings } from "@/lib/settings";
 import { PRIVATE_ROBOTS } from "@/lib/seo";
 import { formatAED } from "@/lib/money";
 import { formatDateTime } from "@/lib/utils";
-import { deliveryCityLine, emirateLabel, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS, type OrderStatusValue } from "@/lib/constants";
+import { deliveryCityLine, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS, type OrderStatusValue } from "@/lib/constants";
 import { whatsappLink, orderInquiryMessage } from "@/lib/whatsapp";
 import { WhatsAppIcon } from "@/components/ui/icons";
 import { publicCourierInfo } from "@/lib/services/courier";

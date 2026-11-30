@@ -115,7 +115,7 @@ export function BrandCard({ brand, sizes = "(max-width: 768px) 50vw, 25vw" }: { 
         {brand.cover ? (
           <>
             <Image src={brand.cover} alt={`${brand.name} collection`} fill sizes={sizes} className="object-cover transition-transform duration-[1200ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105" />
-            <span className="absolute inset-0 bg-gradient-to-t from-ink/60 via-transparent to-transparent" aria-hidden />
+            <span className="absolute inset-0 bg-gradient-to-t from-ink/75 via-ink/5 to-transparent" aria-hidden />
           </>
         ) : brand.logo ? (
           <span className="absolute inset-0 flex items-center justify-center bg-white p-8">
@@ -132,12 +132,21 @@ export function BrandCard({ brand, sizes = "(max-width: 768px) 50vw, 25vw" }: { 
             <Image src={brand.logo} alt="" width={90} height={36} className="max-h-7 w-auto object-contain" />
           </span>
         )}
+        {/* No logo uploaded: the brand name is written on the photo so every image shows its brand. */}
+        {brand.cover && !brand.logo && (
+          <span className="absolute inset-x-0 bottom-0 flex flex-col items-center px-3 pb-5 text-center text-ivory" aria-hidden>
+            <span className="mb-2 h-px w-8 bg-gold" />
+            <span className="font-serif text-[22px] leading-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)] sm:text-[28px]">
+              <BrandName name={brand.name} noteClassName="text-[0.34em]" />
+            </span>
+          </span>
+        )}
         <span className="absolute inset-x-0 bottom-0 h-0.5 origin-left scale-x-0 bg-gold transition-transform duration-500 group-hover:scale-x-100" aria-hidden />
       </span>
       <span className="mt-4 flex items-center justify-between gap-3">
         <span>
-          <span className="block font-serif text-[21px] leading-tight transition-colors group-hover:text-gold-dark"><BrandName name={brand.name} noteClassName="text-[0.65em]" /></span>
-          <span className="mt-1 block text-[11px] uppercase tracking-[0.2em] text-muted">{brand.count > 0 ? `${brand.count} ${brand.count === 1 ? "piece" : "pieces"}` : "Coming soon"}</span>
+          {!(brand.cover && !brand.logo) && <span className="block font-serif text-[21px] leading-tight transition-colors group-hover:text-gold-dark"><BrandName name={brand.name} noteClassName="text-[0.35em]" /></span>}
+          <span className={cn("block text-[11px] uppercase tracking-[0.2em] text-muted", !(brand.cover && !brand.logo) && "mt-1")}>{brand.count > 0 ? `${brand.count} ${brand.count === 1 ? "piece" : "pieces"}` : "Coming soon"}</span>
         </span>
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line transition-colors group-hover:border-charcoal group-hover:bg-charcoal group-hover:text-ivory">
           <ArrowRight className="h-4 w-4" aria-hidden />

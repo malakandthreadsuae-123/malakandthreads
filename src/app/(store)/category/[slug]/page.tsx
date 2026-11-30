@@ -46,23 +46,21 @@ export default async function CategoryPage({ params, searchParams }: Props) {
       sp={sp}
       preset={{ category: c.slug }}
       title={c.name}
+      eyebrow={c.parent?.name ?? "Collection"}
+      description={c.description}
+      heroImage={c.image}
       breadcrumbs={crumbs}
       content={c.content}
-      header={
-        <header className="mx-auto max-w-3xl py-10 text-center sm:py-14">
-          <p className="eyebrow mb-3">{c.parent?.name ?? "Collection"}</p>
-          <h1 className="text-4xl sm:text-5xl">{c.name}</h1>
-          {c.description && <p className="mt-4 text-[15px] leading-relaxed text-muted">{c.description}</p>}
-          {c.children.length > 0 && (
-            <nav aria-label={`${c.name} subcategories`} className="mt-7 flex flex-wrap justify-center gap-2">
-              {c.children.map((ch) => (
-                <Link key={ch.slug} href={`/category/${ch.slug}`} className="border border-line bg-white px-4 py-2 text-[13px] hover:border-charcoal">
-                  {ch.name}
-                </Link>
-              ))}
-            </nav>
-          )}
-        </header>
+      heroExtra={
+        c.children.length > 0 ? (
+          <nav aria-label={`${c.name} subcategories`} className="flex flex-wrap gap-2">
+            {c.children.map((ch) => (
+              <Link key={ch.slug} href={`/category/${ch.slug}`} className="rounded-full border border-charcoal/20 bg-ivory/70 px-4 py-2 text-[11.5px] font-medium uppercase tracking-[0.14em] text-charcoal transition hover:border-charcoal hover:bg-charcoal hover:text-ivory">
+                {ch.name}
+              </Link>
+            ))}
+          </nav>
+        ) : null
       }
     />
   );

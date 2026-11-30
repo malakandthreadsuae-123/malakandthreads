@@ -3,6 +3,7 @@ import Image from "next/image";
 import { ChevronRight, Star } from "lucide-react";
 import { formatAED, discountPercent } from "@/lib/money";
 import { jsonLdString, breadcrumbLd } from "@/lib/seo";
+import { BackButton } from "./back-button";
 import { cn } from "@/lib/utils";
 
 /**
@@ -26,8 +27,10 @@ export function Breadcrumbs({ items, className }: { items: { name: string; path:
   const all = [{ name: "Home", path: "/" }, ...items];
   return (
     <>
-      <nav aria-label="Breadcrumb" className={cn("text-[12px] text-muted", className)}>
-        <ol className="flex flex-wrap items-center gap-1.5">
+      <div className={cn("flex items-center gap-4", className)}>
+      <BackButton fallback={all.length > 1 ? all[all.length - 2].path : "/"} className="shrink-0" />
+      <nav aria-label="Breadcrumb" className="min-w-0 overflow-x-auto text-[12px] text-muted [scrollbar-width:none] sm:overflow-visible [&::-webkit-scrollbar]:hidden">
+        <ol className="flex items-center gap-1.5 whitespace-nowrap sm:flex-wrap sm:whitespace-normal">
           {all.map((it, i) => (
             <li key={it.path} className="flex items-center gap-1.5">
               {i > 0 && <ChevronRight className="h-3 w-3" aria-hidden />}
@@ -44,6 +47,7 @@ export function Breadcrumbs({ items, className }: { items: { name: string; path:
           ))}
         </ol>
       </nav>
+      </div>
       <JsonLd data={breadcrumbLd(all)} />
     </>
   );

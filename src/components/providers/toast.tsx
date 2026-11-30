@@ -1,7 +1,6 @@
 "use client";
 
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { CheckCircle2, AlertCircle, X } from "lucide-react";
 
 type Toast = { id: number; message: string; tone: "success" | "error" | "info" };
@@ -16,26 +15,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
   return (
     <ToastCtx.Provider value={{ toast }}>
-      <MotionConfig reducedMotion="user">{children}</MotionConfig>
+      {children}
       <div aria-live="polite" role="status" className="pointer-events-none fixed inset-x-0 bottom-20 z-[100] lg:bottom-6 flex flex-col items-center gap-2 px-4">
-        <AnimatePresence>
-          {toasts.map((t) => (
-            <motion.div
+        {toasts.map((t) => (
+            <div
               key={t.id}
-              initial={{ opacity: 0, y: 16, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8 }}
-              transition={{ duration: 0.25 }}
-              className="pointer-events-auto flex max-w-md items-center gap-3 bg-charcoal px-5 py-3.5 text-[14px] text-ivory shadow-soft"
+              style={{ "--anim-from": "16px" } as React.CSSProperties}
+              className="anim-fade-up pointer-events-auto flex max-w-md items-center gap-3 bg-charcoal px-5 py-3.5 text-[14px] text-ivory shadow-soft"
             >
               {t.tone === "error" ? <AlertCircle className="h-4 w-4 shrink-0 text-[#f2a19a]" aria-hidden /> : <CheckCircle2 className="h-4 w-4 shrink-0 text-gold" aria-hidden />}
               <span>{t.message}</span>
               <button type="button" onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))} className="ml-2 text-ivory/60 hover:text-ivory" aria-label="Dismiss notification">
                 <X className="h-4 w-4" />
               </button>
-            </motion.div>
+            </div>
           ))}
-        </AnimatePresence>
       </div>
     </ToastCtx.Provider>
   );

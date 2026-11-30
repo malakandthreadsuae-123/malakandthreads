@@ -31,7 +31,7 @@ export function ProductCard({ product, priority = false, sizes = "(max-width: 64
 
   return (
     <article className="group relative flex flex-col">
-      <div className="relative aspect-[3/4] overflow-hidden rounded-sm bg-sand">
+      <div className="relative aspect-[3/4] overflow-hidden bg-sand">
         <Link href={`/product/${product.slug}`} aria-label={product.name} className="absolute inset-0 block">
           {product.image ? (
             <>
@@ -41,7 +41,7 @@ export function ProductCard({ product, priority = false, sizes = "(max-width: 64
                 fill
                 priority={priority}
                 sizes={sizes}
-                className={cn("object-cover transition-all duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04]", product.hoverImage && "group-hover:opacity-0")}
+                className={cn("object-cover transition-all duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.02]", product.hoverImage && "group-hover:opacity-0")}
               />
               {product.hoverImage && <Image src={product.hoverImage.url} alt="" fill sizes={sizes} className="object-cover opacity-0 transition-opacity duration-700 group-hover:opacity-100" />}
             </>
@@ -50,13 +50,10 @@ export function ProductCard({ product, priority = false, sizes = "(max-width: 64
           )}
         </Link>
 
-        <div className="pointer-events-none absolute left-3 top-3 flex flex-col gap-1.5">
-          {!product.inStock && <span className="badge bg-charcoal text-ivory">Sold out</span>}
-          {product.inStock && pct > 0 && <span className="badge bg-gold text-charcoal">−{pct}%</span>}
-          {product.inStock && product.isNew && <span className="badge bg-ivory text-charcoal">New</span>}
-          {product.isBestSeller && <span className="badge bg-gold text-charcoal">Best seller</span>}
-          {product.inStock && product.lowStock && <span className="badge bg-white/95 text-warning">Low stock</span>}
-        </div>
+        {(() => {
+          const badge = !product.inStock ? ["Sold out", "bg-charcoal text-ivory"] : pct > 0 ? [`−${pct}%`, "bg-white text-charcoal"] : product.isNew ? ["New", "bg-white text-charcoal"] : null;
+          return badge ? <span className={cn("badge pointer-events-none absolute left-3 top-3 rounded-[2px] tracking-[0.12em]", badge[1])}>{badge[0]}</span> : null;
+        })()}
 
         <button
           type="button"
@@ -75,22 +72,22 @@ export function ProductCard({ product, priority = false, sizes = "(max-width: 64
         )}
         <div className="absolute inset-x-3 bottom-3 translate-y-2 opacity-0 transition-all duration-500 group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:translate-y-0 group-hover:opacity-100 max-lg:translate-y-0 max-lg:opacity-100">
           {product.singleVariantId ? (
-            <button type="button" onClick={quickAdd} disabled={adding} className="flex w-full items-center justify-center gap-2 rounded-none bg-white/95 py-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-charcoal shadow-md backdrop-blur hover:bg-charcoal hover:text-ivory max-lg:hidden">
+            <button type="button" onClick={quickAdd} disabled={adding} className="flex w-full items-center justify-center gap-2 bg-white/95 py-2.5 text-[13px] font-medium text-charcoal shadow-sm backdrop-blur hover:bg-charcoal hover:text-ivory max-lg:hidden">
               {added ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Plus className="h-3.5 w-3.5" aria-hidden />}
               {adding ? "Adding…" : added ? "Added" : "Quick add"}
             </button>
           ) : product.inStock ? (
-            <Link href={`/product/${product.slug}`} className="flex w-full items-center justify-center rounded-none bg-white/95 py-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-charcoal shadow-md backdrop-blur hover:bg-charcoal hover:text-ivory max-lg:hidden">
+            <Link href={`/product/${product.slug}`} className="flex w-full items-center justify-center bg-white/95 py-2.5 text-[13px] font-medium text-charcoal shadow-sm backdrop-blur hover:bg-charcoal hover:text-ivory max-lg:hidden">
               Choose options
             </Link>
           ) : null}
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col pt-4">
-        {product.brand && <p className="text-[10.5px] uppercase tracking-[0.22em] text-muted">{product.brand}</p>}
-        <Heading className="mt-1 font-sans text-[14.5px] leading-snug">
-          <Link href={`/product/${product.slug}`} className="transition-colors hover:text-gold-dark">
+      <div className="flex flex-1 flex-col pt-3">
+        {product.brand && <p className="text-[12px] text-muted">{product.brand}</p>}
+        <Heading className="mt-0.5 line-clamp-2 font-sans text-[14px] leading-snug">
+          <Link href={`/product/${product.slug}`} className="hover:underline hover:underline-offset-2">
             {product.name}
           </Link>
         </Heading>

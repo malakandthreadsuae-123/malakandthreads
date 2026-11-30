@@ -4,7 +4,6 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Heart, Menu, Search, ShoppingBag, Sparkles, User } from "lucide-react";
 import { Logo } from "@/components/ui/primitives";
 import { WhatsAppIcon } from "@/components/ui/icons";
@@ -137,13 +136,11 @@ export function Header({ categories, brands }: { categories: MenuCategory[]; bra
         <div className="container-luxe grid h-9 grid-cols-[1fr_auto_1fr] items-center">
           <Link href="/track-order" className="justify-self-start transition-colors hover:text-gold">Track your order</Link>
           <div className="relative flex h-9 w-[min(520px,46vw)] items-center justify-center overflow-hidden" aria-live="off">
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.p key={msg % messages.length} initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -14, opacity: 0 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }} className="flex items-center gap-3 truncate">
+            <p key={msg % messages.length} style={{ "--anim-from": "14px" } as React.CSSProperties} className="anim-fade-up flex items-center gap-3 truncate">
                 <Sparkles className="h-3 w-3 shrink-0 text-gold" aria-hidden />
                 {messages[msg % messages.length]}
                 <Sparkles className="h-3 w-3 shrink-0 text-gold" aria-hidden />
-              </motion.p>
-            </AnimatePresence>
+            </p>
           </div>
           <nav aria-label="Utility" className="flex items-center gap-6 justify-self-end">
             <SocialLinks social={settings.social} className="gap-3.5" linkClassName="block text-ivory/75 transition-colors hover:text-gold" iconClassName="h-3.5 w-3.5" />
@@ -218,11 +215,11 @@ export function Header({ categories, brands }: { categories: MenuCategory[]; bra
                         item.label
                       )}
                       {current === item.key && !isSale && (
-                        <motion.span layoutId="nav-indicator" transition={{ type: "spring", stiffness: 420, damping: 36 }} className="absolute inset-x-2 bottom-[20px] flex items-center justify-center xl:inset-x-4" aria-hidden>
+                        <span className="anim-fade-in absolute inset-x-2 bottom-[20px] flex items-center justify-center xl:inset-x-4" aria-hidden>
                           <span className="h-px flex-1 bg-gradient-to-r from-transparent to-gold" />
                           <span className="mx-1 h-1 w-1 rotate-45 bg-gold" />
                           <span className="h-px flex-1 bg-gradient-to-l from-transparent to-gold" />
-                        </motion.span>
+                        </span>
                       )}
                     </Link>
                   </li>
@@ -244,29 +241,23 @@ export function Header({ categories, brands }: { categories: MenuCategory[]; bra
             </Link>
             <button type="button" onClick={() => setCartOpen(true)} className={cn(iconBtn, "-mr-2 lg:mr-0")} aria-label={`Shopping bag (${count} items)`}>
               <ShoppingBag className="h-[19px] w-[19px]" strokeWidth={1.6} />
-              <AnimatePresence>
-                {count > 0 && (
-                  <motion.span key={count} initial={{ scale: 0.4 }} animate={{ scale: 1 }} className={cn(badge, clear ? "bg-gold text-charcoal" : "bg-charcoal text-ivory")}>
-                    {count}
-                  </motion.span>
-                )}
-              </AnimatePresence>
+              {count > 0 && (
+                <span key={count} className={cn(badge, "anim-pop", clear ? "bg-gold text-charcoal" : "bg-charcoal text-ivory")}>
+                  {count}
+                </span>
+              )}
             </button>
           </div>
         </div>
 
         {/* Mega menu panel */}
-        <AnimatePresence>
-          {openItem && openItem.kind !== "link" && (
-            <motion.div
+        {openItem && openItem.kind !== "link" && (
+            <div
               key={openItem.key}
               onMouseEnter={() => enter(openItem.key)}
               onMouseLeave={leave}
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
-              className="absolute inset-x-0 top-full hidden border-t border-line bg-white shadow-[0_30px_60px_-20px_rgba(0,0,0,0.25)] lg:block"
+              style={{ "--anim-from": "-10px" } as React.CSSProperties}
+              className="anim-fade-up absolute inset-x-0 top-full hidden border-t border-line bg-white shadow-[0_30px_60px_-20px_rgba(0,0,0,0.25)] lg:block"
             >
               <span aria-hidden className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-gold to-transparent" />
               <div className="container-luxe py-10">
@@ -274,9 +265,8 @@ export function Header({ categories, brands }: { categories: MenuCategory[]; bra
                 {openItem.kind === "collections" && <CollectionsPanel items={openItem.items} />}
                 {openItem.kind === "brands" && <BrandsPanel brands={brands} />}
               </div>
-            </motion.div>
+            </div>
           )}
-        </AnimatePresence>
       </header>
 
       {(searchUsed || searchOpen) && <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />}

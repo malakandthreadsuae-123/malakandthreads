@@ -3,7 +3,7 @@ import { ChevronDown, Mail, MapPin, Phone } from "lucide-react";
 import { Logo } from "@/components/ui/primitives";
 import { FacebookIcon, InstagramIcon, TikTokIcon, WhatsAppIcon, YouTubeIcon } from "@/components/ui/icons";
 import { NewsletterForm } from "./newsletter-form";
-import { CookieSettingsLink } from "./cookie-consent";
+import { CookieSettingsLink } from "./cookie-settings-link";
 import { whatsappLink } from "@/lib/whatsapp";
 import type { SiteSettings } from "@/lib/settings";
 import { deliveryNote } from "@/lib/delivery";

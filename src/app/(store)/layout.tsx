@@ -11,6 +11,7 @@ import { Footer } from "@/components/store/footer";
 import { FloatingActions } from "@/components/store/floating";
 import { LazyCartDrawer, LazyCookieConsent } from "@/components/store/lazy-chrome";
 import { BottomNav } from "@/components/store/bottom-nav";
+import { NavTracker } from "@/components/ui/back-button";
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
   const [settings, customer, categories, pages, brands, footerCategories] = await Promise.all([
@@ -39,6 +40,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
             </div>
           </div>
         )}
+        <NavTracker />
         <Header categories={categories} brands={brands} />
         <main id="main" className="min-h-[60vh]">
           {children}

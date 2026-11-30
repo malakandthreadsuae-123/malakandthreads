@@ -4,7 +4,7 @@ import { PERMISSIONS } from "@/lib/auth/permissions";
 import { adminOrderWhere } from "@/lib/services/admin-orders";
 import { csvResponse, toCsv } from "@/lib/csv";
 import { filsToDecimalString } from "@/lib/money";
-import { deliveryRegionLabel, countryName, emirateLabel } from "@/lib/constants";
+import { deliveryRegionLabel, countryName } from "@/lib/constants";
 
 /** GET /api/admin/orders/export — CSV of orders matching the same filters as the list */
 export const GET = handler(async (req) => {

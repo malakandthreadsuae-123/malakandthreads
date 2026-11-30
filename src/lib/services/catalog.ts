@@ -22,7 +22,7 @@ export const cardSelect = {
   createdAt: true,
   brand: { select: { name: true, slug: true } },
   category: { select: { name: true, slug: true } },
-  images: { select: { url: true, alt: true }, orderBy: { sortOrder: "asc" }, take: 2 },
+  images: { select: { url: true, alt: true, width: true }, orderBy: { sortOrder: "asc" }, take: 2 },
   variants: {
     where: { isActive: true },
     select: { id: true, size: true, color: true, colorHex: true, stock: true, priceOverride: true },
@@ -172,39 +172,47 @@ export async function getProductsInCategory(slug: string, take = 8) {
   return res.items;
 }
 
-/** Facets for the filter sidebar (restricted to active catalogue). */
-export async function getFacets() {
-  const [brands, sizes, colors, priceAgg] = await Promise.all([
-    prisma.brand.findMany({
-      where: { isActive: true, products: { some: { status: "ACTIVE" } } },
-      select: { name: true, slug: true },
-      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    }),
-    prisma.productVariant.findMany({
-      where: { isActive: true, size: { not: null }, product: { status: "ACTIVE" } },
-      select: { size: true },
-      distinct: ["size"],
-    }),
-    prisma.productVariant.findMany({
-      where: { isActive: true, color: { not: null }, product: { status: "ACTIVE" } },
-      select: { color: true, colorHex: true },
-      distinct: ["color"],
-    }),
-    prisma.product.aggregate({ where: { status: "ACTIVE" }, _max: { price: true }, _min: { price: true } }),
+/**
+ * Facets for the filter sidebar, limited to the products of the page being viewed (`scope` = the page's
+ * category / brand / flag / search), so shoppers only see options that exist there, with product counts.
+ */
+export async function getFacets(scope: ProductQuery = {}) {
+  const where = await buildProductWhere(scope);
+  const empty = { brands: [], sizes: [], colors: [], maxPrice: 0, minPrice: 0, inStockCount: 0, saleCount: 0, total: 0 };
+  if (!where) return empty;
+  const variantWhere = { isActive: true, product: where };
+  const [brandGroups, sizeGroups, colorRows, priceAgg, inStockCount, saleCount, total] = await Promise.all([
+    prisma.product.groupBy({ by: ["brandId"], where: { AND: [where, { brandId: { not: null } }] }, _count: { _all: true } }),
+    prisma.productVariant.groupBy({ by: ["size"], where: { ...variantWhere, size: { not: null } }, _count: { productId: true } }),
+    prisma.productVariant.findMany({ where: { ...variantWhere, color: { not: null } }, select: { color: true, colorHex: true }, distinct: ["color"] }),
+    prisma.product.aggregate({ where, _max: { price: true }, _min: { price: true } }),
+    prisma.product.count({ where: { AND: [where, { variants: { some: { isActive: true, stock: { gt: 0 } } } }] } }),
+    prisma.product.count({ where: { AND: [where, { isOnSale: true }] } }),
+    prisma.product.count({ where }),
   ]);
+  const brandRows = brandGroups.length
+    ? await prisma.brand.findMany({
+        where: { id: { in: brandGroups.map((g) => g.brandId!) }, isActive: true },
+        select: { id: true, name: true, slug: true },
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      })
+    : [];
   const sizeOrder = ["XS", "S", "M", "L", "XL", "XXL", "3XL", "Free Size", "One Size"];
   return {
-    brands,
-    sizes: sizes
-      .map((s) => s.size!)
+    brands: brandRows.map((b) => ({ name: b.name, slug: b.slug, count: brandGroups.find((g) => g.brandId === b.id)?._count._all ?? 0 })),
+    sizes: sizeGroups
+      .map((g) => ({ name: g.size!, count: g._count.productId }))
       .sort((a, b) => {
-        const ia = sizeOrder.indexOf(a);
-        const ib = sizeOrder.indexOf(b);
-        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a.localeCompare(b);
+        const ia = sizeOrder.indexOf(a.name);
+        const ib = sizeOrder.indexOf(b.name);
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a.name.localeCompare(b.name);
       }),
-    colors: colors.map((c) => ({ name: c.color!, hex: c.colorHex })),
+    colors: colorRows.map((c) => ({ name: c.color!, hex: c.colorHex })),
     maxPrice: Math.ceil((priceAgg._max.price ?? 0) / 100),
     minPrice: Math.floor((priceAgg._min.price ?? 0) / 100),
+    inStockCount,
+    saleCount,
+    total,
   };
 }
 

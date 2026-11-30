@@ -4,7 +4,7 @@ import { PERMISSIONS } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { formatDateTime } from "@/lib/utils";
-import { deliveryRegionLabel, emirateLabel, ORDER_STATUS_LABELS, type OrderStatusValue } from "@/lib/constants";
+import { deliveryRegionLabel, ORDER_STATUS_LABELS, type OrderStatusValue } from "@/lib/constants";
 import { centuryConfig } from "@/lib/courier/century";
 import { CENTURY, CENTURY_COUNTRY, COURIER_ELIGIBLE_STATUSES, courierStats } from "@/lib/services/courier";
 import { AdminPagination, adminBtnOutline, adminInput, Card, NoAccess, PageHeader, StatTile, StatusBadge, Table } from "@/components/admin/ui";

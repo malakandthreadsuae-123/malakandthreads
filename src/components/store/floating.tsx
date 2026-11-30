@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp } from "lucide-react";
 import { WhatsAppIcon } from "@/components/ui/icons";
 import { useStore } from "@/components/providers/store";
@@ -25,21 +24,16 @@ export function FloatingActions() {
 
   return (
     <div className="fixed bottom-20 right-4 z-[70] lg:bottom-6 flex flex-col items-end gap-3 sm:right-6">
-      <AnimatePresence>
-        {showTop && (
-          <motion.button
+      {showTop && (
+          <button
             type="button"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 10 }}
             onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}
-            className="flex h-11 w-11 items-center justify-center border border-line bg-white shadow-card hover:border-charcoal"
+            className="anim-fade-up flex h-11 w-11 items-center justify-center border border-line bg-white shadow-card hover:border-charcoal"
             aria-label="Scroll to top"
           >
             <ArrowUp className="h-4 w-4" />
-          </motion.button>
+          </button>
         )}
-      </AnimatePresence>
       <a
         href={whatsappLink(settings.whatsappNumber, message)}
         onClick={(e) => {

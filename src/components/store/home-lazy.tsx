@@ -11,3 +11,5 @@ export const SeasonIndex = dynamic(() => import("./season-index").then((m) => m.
 export const ProductTabs = dynamic(() => import("./home-extra").then((m) => m.ProductTabs));
 export const VideoStory = dynamic(() => import("./video-story").then((m) => m.VideoStory));
 export const CustomerFeedback = dynamic(() => import("./customer-feedback").then((m) => m.CustomerFeedback));
+/** Fallback video hero (only used when no brand is set to show in the hero). */
+export const Hero = dynamic(() => import("./hero").then((m) => m.Hero));

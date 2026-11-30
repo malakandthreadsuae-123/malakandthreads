@@ -3,7 +3,8 @@
 import Link from "next/link";
 import Script from "next/script";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion } from "@/lib/motion";
+export { CookieSettingsLink } from "./cookie-settings-link";
 
 /**
  * Cookie consent + consent-gated analytics. GA4/GTM scripts are only injected
@@ -25,14 +26,6 @@ function subscribe(cb: () => void) {
 function writeConsent(v: "all" | "essential") {
   document.cookie = `${KEY}=${v}; Max-Age=${60 * 60 * 24 * 180}; Path=/; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
   listeners.forEach((l) => l());
-}
-
-export function CookieSettingsLink({ className }: { className?: string }) {
-  return (
-    <button type="button" className={className} onClick={() => window.dispatchEvent(new Event("mt:open-consent"))}>
-      Cookie settings
-    </button>
-  );
 }
 
 export function CookieConsent({ ga4Id, gtmId }: { ga4Id: string; gtmId: string }) {

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { motion } from "motion/react";
+import { Reveal } from "@/components/ui/reveal";
 import { ArrowRight, Pause, Play } from "lucide-react";
 
 /**
@@ -47,7 +47,6 @@ export function VideoStory({ title, subtitle, video, poster, href, cta }: { titl
     }
   };
 
-  const ease = [0.22, 1, 0.36, 1] as const;
 
   return (
     <section ref={ref} aria-label={title} className="relative isolate my-6 flex min-h-[78svh] items-end overflow-hidden bg-charcoal sm:my-10 md:min-h-[86svh] md:items-center">
@@ -72,7 +71,7 @@ export function VideoStory({ title, subtitle, video, poster, href, cta }: { titl
       <div className="absolute inset-0 -z-10 bg-gradient-to-t from-ink/95 via-ink/40 to-ink/10 md:bg-gradient-to-l md:from-ink/90 md:via-ink/40 md:to-transparent" aria-hidden />
 
       <div className="container-luxe flex justify-end pb-16 pt-32 md:py-24">
-        <motion.div initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 1, ease }} className="max-w-xl text-ivory md:text-right">
+        <Reveal y={30} className="max-w-xl text-ivory md:text-right">
           <p className="mb-5 flex items-center gap-4 text-[11px] font-medium uppercase tracking-[0.38em] text-gold md:justify-end">
             <span aria-hidden className="h-px w-10 bg-gold md:order-2" />
             Video story
@@ -84,7 +83,7 @@ export function VideoStory({ title, subtitle, video, poster, href, cta }: { titl
               {cta || "Discover"} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden />
             </Link>
           )}
-        </motion.div>
+        </Reveal>
       </div>
 
       {load && video && (

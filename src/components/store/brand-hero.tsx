@@ -3,7 +3,6 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BrandName } from "@/components/store/brand-name";
@@ -18,7 +17,6 @@ export type HeroBrandSlide = {
 };
 
 const DURATION = 5500; // ms per brand
-const ease = [0.22, 1, 0.36, 1] as const;
 const REDUCED = "(prefers-reduced-motion: reduce)";
 const subscribeReduced = (cb: () => void) => {
   const mq = window.matchMedia(REDUCED);
@@ -74,9 +72,8 @@ export function BrandHero({ slides }: { slides: HeroBrandSlide[] }) {
                 </div>
 
                 {/* expanded: content */}
-                <AnimatePresence>
                   {on && (
-                    <motion.div key="content" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.6, delay: 0.25, ease }} className="absolute inset-x-0 bottom-0 p-10 xl:p-14">
+                    <div key="content" style={{ "--anim-from": "24px", animationDuration: "0.6s", animationDelay: "0.25s" } as React.CSSProperties} className="anim-fade-up absolute inset-x-0 bottom-0 p-10 xl:p-14">
                       <p className="flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.34em] text-gold">
                         {pad(k + 1)} <span className="h-px w-8 bg-gold" aria-hidden /> Our brands
                       </p>
@@ -90,9 +87,8 @@ export function BrandHero({ slides }: { slides: HeroBrandSlide[] }) {
                           All brands
                         </Link>
                       </div>
-                    </motion.div>
+                    </div>
                   )}
-                </AnimatePresence>
 
                 {/* progress on the open panel */}
                 {on && n > 1 && !reduced && (
@@ -122,7 +118,7 @@ export function BrandHero({ slides }: { slides: HeroBrandSlide[] }) {
                 <span className="absolute inset-0 bg-gradient-to-t from-ink via-ink/20 to-transparent" aria-hidden />
                 <span className="absolute left-4 top-4 font-serif text-[13px] text-gold">{pad(k + 1)}</span>
                 <span className="absolute inset-x-0 bottom-0 p-5">
-                  <span className="block font-serif text-[30px] leading-tight"><BrandName name={s.name} noteClassName="text-[0.55em]" /></span>
+                  <span className="block font-serif text-[30px] leading-tight"><BrandName name={s.name} /></span>
                   <span className="mt-1 line-clamp-2 block text-[13px] text-ivory/70">{line(s)}</span>
                   <span className="mt-4 inline-flex items-center gap-2 bg-gold px-4 py-2.5 text-[11px] font-medium uppercase tracking-[0.2em] text-charcoal">
                     Shop now <ArrowRight className="h-3.5 w-3.5" aria-hidden />

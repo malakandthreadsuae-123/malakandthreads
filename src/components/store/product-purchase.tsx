@@ -5,7 +5,7 @@ import { deliveryNote } from "@/lib/delivery";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Heart, Truck, RotateCcw, ShieldCheck } from "lucide-react";
 import { useStore } from "@/components/providers/store";
-import { QuantityStepper } from "./cart-drawer";
+import { QuantityStepper } from "./cart-parts";
 import { WhatsAppIcon } from "@/components/ui/icons";
 import { Price } from "@/components/ui/primitives";
 import { whatsappLink, productInquiryMessage } from "@/lib/whatsapp";

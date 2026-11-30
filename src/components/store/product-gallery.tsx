@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
 import { ChevronLeft, ChevronRight, Expand, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -12,8 +11,14 @@ export function ProductGallery({ images, name }: { images: Img[]; name: string }
   const [index, setIndex] = useState(0);
   const [zoom, setZoom] = useState<{ x: number; y: number } | null>(null);
   const [lightbox, setLightbox] = useState(false);
+  // The first image is visible immediately (fast LCP); later switches fade in.
+  const [switched, setSwitched] = useState(false);
   const current = images[index];
-  const go = (d: number) => setIndex((i) => (i + d + images.length) % images.length);
+  const show = (i: number) => {
+    setSwitched(true);
+    setIndex(i);
+  };
+  const go = (d: number) => show((index + d + images.length) % images.length);
 
   if (!images.length) return <div className="aspect-[3/4] bg-sand" />;
 
@@ -23,7 +28,7 @@ export function ProductGallery({ images, name }: { images: Img[]; name: string }
         <ul className="flex gap-3 overflow-x-auto lg:w-20 lg:flex-col" aria-label="Product images">
           {images.map((img, i) => (
             <li key={img.id} className="shrink-0">
-              <button type="button" onClick={() => setIndex(i)} aria-label={`Show image ${i + 1}`} aria-current={i === index} className={cn("relative block h-24 w-[72px] overflow-hidden rounded-sm border-2 transition lg:h-[106px] lg:w-20", i === index ? "border-charcoal" : "border-transparent opacity-70 hover:opacity-100")}>
+              <button type="button" onClick={() => show(i)} aria-label={`Show image ${i + 1}`} aria-current={i === index} className={cn("relative block h-24 w-[72px] overflow-hidden rounded-sm border-2 transition lg:h-[106px] lg:w-20", i === index ? "border-charcoal" : "border-transparent opacity-70 hover:opacity-100")}>
                 <Image src={img.url} alt="" fill sizes="80px" className="object-cover" />
               </button>
             </li>
@@ -40,8 +45,7 @@ export function ProductGallery({ images, name }: { images: Img[]; name: string }
           onMouseLeave={() => setZoom(null)}
           onClick={() => setLightbox(true)}
         >
-          <AnimatePresence mode="wait">
-            <motion.div key={current.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }} className="absolute inset-0">
+            <div key={current.id} className={cn("absolute inset-0", switched && "anim-fade-in")}>
               <Image
                 src={current.url}
                 alt={current.alt ?? name}
@@ -52,8 +56,7 @@ export function ProductGallery({ images, name }: { images: Img[]; name: string }
                 className="object-cover transition-transform duration-200"
                 style={zoom ? { transform: "scale(1.8)", transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined}
               />
-            </motion.div>
-          </AnimatePresence>
+            </div>
           <button type="button" onClick={(e) => { e.stopPropagation(); setLightbox(true); }} className="absolute bottom-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 shadow" aria-label="View full screen">
             <Expand className="h-4 w-4" />
           </button>
@@ -70,13 +73,9 @@ export function ProductGallery({ images, name }: { images: Img[]; name: string }
         )}
       </div>
 
-      <AnimatePresence>
         {lightbox && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[95] flex items-center justify-center bg-charcoal/95"
+          <div
+            className="anim-fade-in fixed inset-0 z-[95] flex items-center justify-center bg-charcoal/95"
             role="dialog"
             aria-modal="true"
             aria-label={`${name} image viewer`}
@@ -102,9 +101,8 @@ export function ProductGallery({ images, name }: { images: Img[]; name: string }
                 </button>
               </>
             )}
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
     </div>
   );
 }

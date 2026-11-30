@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ShoppingBag, Lock } from "lucide-react";
 import { useStore } from "@/components/providers/store";
 import { deliveryNote } from "@/lib/delivery";
-import { CartLineRow, FreeShippingMeter } from "@/components/store/cart-drawer";
+import { CartLineRow, FreeShippingMeter } from "@/components/store/cart-parts";
 import { CouponBox, TotalsTable } from "@/components/store/order-summary";
 import { EmptyState } from "@/components/ui/primitives";
 

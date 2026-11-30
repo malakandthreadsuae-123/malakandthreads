@@ -10,7 +10,6 @@ import { getSettings } from "@/lib/settings";
 import { buildMetadata, productLd, productTitle } from "@/lib/seo";
 import { renderMarkdown } from "@/lib/markdown";
 import { absoluteUrl, formatDate, truncate } from "@/lib/utils";
-import { formatAED } from "@/lib/money";
 import { Breadcrumbs, DemoNotice, JsonLd, Stars } from "@/components/ui/primitives";
 import { ProductGallery } from "@/components/store/product-gallery";
 import { ProductPurchase } from "@/components/store/product-purchase";

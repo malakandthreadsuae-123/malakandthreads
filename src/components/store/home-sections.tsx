@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, BadgeCheck, CreditCard, MessageCircle, RotateCcw, ShieldCheck, Truck } from "lucide-react";
 import { Reveal } from "@/components/ui/reveal";
-import { SectionHeading, Stars } from "@/components/ui/primitives";
+import { SectionHeading } from "@/components/ui/primitives";
 import { WhatsAppIcon } from "@/components/ui/icons";
 import { NewsletterForm } from "./newsletter-form";
 import { whatsappLink } from "@/lib/whatsapp";

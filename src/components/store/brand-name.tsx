@@ -1,16 +1,16 @@
 import { cn } from "@/lib/utils";
 
 /**
- * Brand name with any trailing "(…)" note — e.g. "Khaadi (Red Tags)" — rendered smaller,
- * so the brand itself stays the focus in large headings.
+ * Brand name with a trailing "(…)" note — e.g. "Khaadi (Red Tags)". The note is shown small, in the
+ * same colour as the name, sitting at the bottom right of the brand name.
  */
 export function BrandName({ name, noteClassName }: { name: string; noteClassName?: string }) {
   const m = /^(.*?)\s*(\([^)]*\))\s*$/.exec(name);
   if (!m) return <>{name}</>;
   return (
     <>
-      {m[1]}{" "}
-      <span className={cn("whitespace-nowrap align-middle text-[0.45em] font-normal tracking-[0.04em] opacity-85", noteClassName)}>{m[2]}</span>
+      {m[1]}
+      <span className={cn("ml-[0.25em] whitespace-nowrap align-baseline font-sans text-[0.22em] font-medium tracking-[0.04em]", noteClassName)}>{m[2]}</span>
     </>
   );
 }

@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db";
 import { adminOrderWhere } from "@/lib/services/admin-orders";
 import { formatAED } from "@/lib/money";
 import { formatDateTime } from "@/lib/utils";
-import { deliveryRegionLabel, EMIRATES, ORDER_STATUSES, ORDER_STATUS_LABELS, emirateLabel } from "@/lib/constants";
+import { deliveryRegionLabel, EMIRATES, ORDER_STATUSES, ORDER_STATUS_LABELS } from "@/lib/constants";
 import { AdminPagination, adminBtnOutline, adminInput, NoAccess, PageHeader, StatusBadge, Table } from "@/components/admin/ui";
 
 export const metadata = { title: "Orders" };

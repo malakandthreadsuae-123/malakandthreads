@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import PDFDocument from "pdfkit";
 import { formatAED } from "./money";
-import { deliveryCityLine, emirateLabel, PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS, ORDER_STATUS_LABELS, type OrderStatusValue } from "./constants";
+import { deliveryCityLine, PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS, ORDER_STATUS_LABELS, type OrderStatusValue } from "./constants";
 import { formatDate } from "./utils";
 import type { SiteSettings } from "./settings";
 

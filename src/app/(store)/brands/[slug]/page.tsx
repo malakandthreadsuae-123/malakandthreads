@@ -56,41 +56,45 @@ export default async function BrandPage({ params, searchParams }: Props) {
       ]}
       content={b.content}
       emptyText={`Our ${b.name} collection is being prepared. Message us on WhatsApp to ask about available ${b.name} pieces.`}
-      header={
-        <header className="mx-auto max-w-3xl py-10 text-center sm:py-14">
-          <p className="eyebrow mb-3">Brand Collection</p>
-          <h1 className="text-4xl sm:text-5xl"><BrandName name={b.name} /></h1>
-          {b.description && <p className="mt-4 text-[15px] leading-relaxed text-muted">{b.description}</p>}
-          {b.notice && (
-            <p className="mx-auto mt-6 flex max-w-xl items-start gap-2.5 border border-gold/50 bg-gold/10 px-4 py-3 text-left text-[13.5px] leading-relaxed text-charcoal" role="note">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-gold-dark" aria-hidden />
-              <span>{b.notice}</span>
-            </p>
-          )}
-          {subTabs.length > 0 && (
-            <nav aria-label={`${b.name} collections`} className="mt-8">
-              <ul className="flex flex-wrap justify-center gap-2">
-                {subTabs.map((t) => (
-                  <li key={t.href}>
-                    <Link
-                      href={t.href}
-                      scroll={false}
-                      aria-current={t.on ? "page" : undefined}
-                      className={cn("block whitespace-nowrap border px-4 py-2.5 text-[11.5px] sm:px-5 sm:text-[12px] font-medium uppercase tracking-[0.16em] transition", t.on ? "border-charcoal bg-charcoal text-ivory" : "border-line bg-white hover:border-charcoal")}
-                    >
-                      {t.name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          )}
-          {count === 0 && (
-            <a href={whatsappLink(settings.whatsappNumber, `Hello MALAKAND THREADS, do you have any ${b.name} pieces available?`)} target="_blank" rel="noopener noreferrer" className="btn-primary mt-8">
-              <WhatsAppIcon className="h-4 w-4" /> Ask about {b.name}
-            </a>
-          )}
-        </header>
+      eyebrow="Brand Collection"
+      titleNode={<BrandName name={b.name} />}
+      description={b.description}
+      heroImage={b.heroImage || b.image}
+      categoryNav={false}
+      heroExtra={
+        b.notice || subTabs.length > 0 || count === 0 ? (
+          <div className="space-y-6">
+            {b.notice && (
+              <p className="flex max-w-lg items-start gap-2.5 border border-gold/50 bg-ivory/80 px-4 py-3 text-[13.5px] leading-relaxed text-charcoal" role="note">
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-gold-dark" aria-hidden />
+                <span>{b.notice}</span>
+              </p>
+            )}
+            {subTabs.length > 0 && (
+              <nav aria-label={`${b.name} collections`}>
+                <ul className="flex flex-wrap gap-2">
+                  {subTabs.map((t) => (
+                    <li key={t.href}>
+                      <Link
+                        href={t.href}
+                        scroll={false}
+                        aria-current={t.on ? "page" : undefined}
+                        className={cn("block whitespace-nowrap rounded-full border px-4 py-2.5 text-[11.5px] font-medium uppercase tracking-[0.16em] transition sm:px-5 sm:text-[12px]", t.on ? "border-charcoal bg-charcoal text-ivory" : "border-charcoal/20 bg-ivory/70 text-charcoal hover:border-charcoal")}
+                      >
+                        {t.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            )}
+            {count === 0 && (
+              <a href={whatsappLink(settings.whatsappNumber, `Hello MALAKAND THREADS, do you have any ${b.name} pieces available?`)} target="_blank" rel="noopener noreferrer" className="btn-primary">
+                <WhatsAppIcon className="h-4 w-4" /> Ask about {b.name}
+              </a>
+            )}
+          </div>
+        ) : null
       }
     />
   );

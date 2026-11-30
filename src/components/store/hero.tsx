@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { motion } from "motion/react";
+import { motion } from "@/lib/motion";
 import { ArrowRight } from "lucide-react";
 
 export type HeroData = {
