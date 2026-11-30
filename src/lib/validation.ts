@@ -83,8 +83,8 @@ export const addressSchema = z.object({
 
 export const checkoutSchema = z
   .object({
-    // Guest checkout: email is optional — name, phone and address are enough. "" means no email.
-    email: z.preprocess((v) => (v == null || (typeof v === "string" && v.trim() === "") ? "" : v), z.union([z.literal(""), zEmail])),
+    // Email is required so every customer receives the order confirmation and each status update.
+    email: z.preprocess((v) => (v == null ? "" : v), z.string().trim().min(1, "Enter your email address for order updates").pipe(zEmail)),
     fullName: zName,
     phone: z
       .string()

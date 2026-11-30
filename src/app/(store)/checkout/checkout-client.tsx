@@ -134,7 +134,7 @@ export function CheckoutClient({ user, addresses, settings }: { user: { name: st
                 <UserRound className="mt-0.5 h-5 w-5 shrink-0 text-gold-dark" aria-hidden />
                 <span>
                   <strong className="font-medium">Checkout as guest — no account needed.</strong>
-                  <span className="block text-[13px] text-muted">Just enter your name, phone number and delivery address below.</span>
+                  <span className="block text-[13px] text-muted">Just enter your name, phone, email and delivery address below.</span>
                 </span>
               </p>
               <Link href="/account/login?next=/checkout" className="shrink-0 text-[13px] underline">
@@ -149,8 +149,8 @@ export function CheckoutClient({ user, addresses, settings }: { user: { name: st
               <Field id="fullName" label="Full name" autoComplete="name" required value={form.fullName} onChange={set("fullName")} error={errors.fullName} maxLength={120} half />
               <Field id="phone" label={international ? "Phone (with country code)" : "UAE mobile number"} type="tel" inputMode="tel" autoComplete="tel" placeholder={international ? "+44 7700 900123" : "05X XXX XXXX"} required value={form.phone} onChange={set("phone")} error={errors.phone} maxLength={20} half />
               <div className="sm:col-span-2">
-                <Field id="email" label="Email" type="email" inputMode="email" autoComplete="email" required={Boolean(user)} value={form.email} onChange={set("email")} error={errors.email} placeholder={user ? undefined : "For your order confirmation"} />
-                {!user && <p className="mt-1.5 text-[12.5px] text-muted">Skip it if you like — you can track your order with your order number and phone number.</p>}
+                <Field id="email" label="Email" type="email" inputMode="email" autoComplete="email" required value={form.email} onChange={set("email")} error={errors.email} placeholder="you@example.com" />
+                <p className="mt-1.5 text-[12.5px] text-muted">We email your order confirmation and every update (confirmed, shipped, delivered).</p>
               </div>
             </div>
           </section>
