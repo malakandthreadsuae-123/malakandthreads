@@ -1,24 +1,31 @@
 # Email Setup
 
-The store sends branded HTML + plain-text emails through any SMTP provider using Nodemailer (`src/lib/email/`). Until SMTP is configured, every email is **recorded in the `EmailLog` table and server log instead of being sent** — the site keeps working.
+> **Step-by-step Hostinger instructions for the order emails: [EMAIL_DEPLOYMENT.md](EMAIL_DEPLOYMENT.md).** This page is the technical reference.
+
+The store sends branded HTML + plain-text emails through any SMTP provider using Nodemailer (`src/lib/email/`). Every email is first written to the `EmailLog` table (an outbox), then sent. Order emails are linked to their order, can be sent **only once** per order and event, and failed ones can be re-sent from the order page. Until SMTP is configured, emails are **recorded with status "Not sent — email not configured" instead of being sent**, and the site keeps working.
+
+New-order alerts go only to `ADMIN_NOTIFICATION_EMAIL`. Production: `contact@malakandthreadsuae.com`. There is no built-in default.
 
 ## Emails implemented
 
-| Trigger | Template |
-|---|---|
-| Registration (with verification link) | `welcome` |
-| Resend verification | `verify_email` |
-| Forgot password (1-hour single-use link; customer & staff) | `password_reset` |
-| Order placed — COD | `order_cod` |
-| Order placed — card (sent after payment verification) | `payment_confirmed` |
-| Confirmed / processing / packed | `order_status` |
-| Shipped (with courier & tracking) / out for delivery | `order_shipped` / `order_status` |
-| Delivered | `order_delivered` |
-| Cancelled | `order_cancelled` |
-| Refunded | `order_refunded` |
-| New order → store owner | `admin_new_order` |
-| Contact form → store owner | `admin_contact` |
-| Account deletion request → store owner | `admin_data_request` |
+| Trigger | Template | Subject |
+|---|---|---|
+| Registration (with verification link) | `welcome` | |
+| Resend verification | `verify_email` | |
+| Forgot password (1-hour single-use link; customer & staff) | `password_reset` | |
+| Order placed — COD / pay later → customer | `order_cod` / `order_received` | We Have Received Your Order – Malakand Threads |
+| Order placed — card (after payment verification) → customer | `payment_confirmed` | Payment Received – Your Order Is Confirmed – Malakand Threads |
+| New order → store owner (`ADMIN_NOTIFICATION_EMAIL`, once per order) | `admin_new_order` | New Order MT-… – AED … |
+| Confirmed | `order_confirmed` | Your Order Has Been Confirmed – Malakand Threads |
+| Processing | `order_processing` | Your Order Is Being Prepared – Malakand Threads |
+| Packed | `order_packed` | Your Order Has Been Packed – Malakand Threads |
+| Shipped (courier + tracking number / AWB when available) | `order_shipped` | Your Order Has Been Shipped – Malakand Threads |
+| Out for delivery | `order_out_for_delivery` | Your Order Is Out for Delivery – Malakand Threads |
+| Delivered | `order_delivered` | Your Order Has Been Delivered – Malakand Threads |
+| Cancelled | `order_cancelled` | Your Order Has Been Cancelled – Malakand Threads |
+| Refunded | `order_refunded` | Your Refund Has Been Processed – Malakand Threads |
+| Contact form → store owner | `admin_contact` | |
+| Account deletion request → store owner | `admin_data_request` | |
 
 ## Option A — Hostinger email (recommended with the domain)
 
@@ -47,8 +54,7 @@ Create SMTP credentials in the provider, verify the domain (DNS records), and se
 ## Testing
 
 1. Set the variables and restart.
-2. Admin → Settings shows "Email (SMTP): configured".
-3. Use *Forgot password* on `/account/forgot-password` with your own account, or place a test COD order.
-4. Check the `EmailLog` table (phpMyAdmin): `status` = `SENT`, or `FAILED` with an error message.
+2. Place a test COD order on https://malakandthreadsuae.com with your own email address.
+3. Admin → Orders → open the order → **Email notifications** card: each email shows **Sent**, or **Failed** with the reason and a **Retry** button.
 
-Status: ⏳ SMTP credentials not provided yet — integration is built and falls back to logging.
+Status: ⏳ SMTP credentials not provided yet. The integration is built and falls back to logging. `ADMIN_NOTIFICATION_EMAIL` for production: `contact@malakandthreadsuae.com`.

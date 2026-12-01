@@ -49,7 +49,7 @@ Settings:
 | Install command | `npm ci` (or `npm install`) |
 | Build command | `npm run build:deploy` (applies DB migrations, then builds) |
 | Start command | `npm start` (runs `next start`; Hostinger provides `PORT`) |
-| Domain | `malakandtradesuae.com` |
+| Domain | `malakandthreadsuae.com` |
 
 If the install step reports blocked install scripts (npm 11), the approvals for `prisma`, `@prisma/engines` and `esbuild` are already recorded in `package.json`. Prisma uses the pure-JS MariaDB adapter, so no native database engine binary is needed.
 
@@ -58,7 +58,7 @@ If the install step reports blocked install scripts (npm 11), the approvals for 
 | Variable | Production value |
 |---|---|
 | `NODE_ENV` | `production` |
-| `NEXT_PUBLIC_SITE_URL` | `https://malakandtradesuae.com` |
+| `NEXT_PUBLIC_SITE_URL` | `https://malakandthreadsuae.com` |
 | `DATABASE_URL` | from step 2 |
 | `AUTH_SECRET` | 64+ random characters (`node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`) |
 | `ADMIN_INITIAL_EMAIL` | `malakandthreadsuae@gmail.com` |
@@ -75,18 +75,18 @@ Never commit these values; never paste them into tickets or chats.
 1. Deploy (build runs `prisma migrate deploy`, creating all tables).
 2. Seed **once** (catalogue structure, admin account, pages, blog). With SSH:
    ```bash
-   cd ~/domains/malakandtradesuae.com/<app-folder>   # path shown in hPanel
+   cd ~/domains/malakandthreadsuae.com/<app-folder>   # path shown in hPanel
    npm run db:seed
    ```
    Without SSH: temporarily set the build command to `npm run build:deploy && npm run db:seed`, deploy once, then set it back (the seed is idempotent and never overwrites edits, but running it every build is unnecessary).
-3. Visit `https://malakandtradesuae.com/admin`, sign in with `ADMIN_INITIAL_EMAIL` / `ADMIN_INITIAL_PASSWORD`, set a new password, then delete `ADMIN_INITIAL_PASSWORD` from the environment.
+3. Visit `https://malakandthreadsuae.com/admin`, sign in with `ADMIN_INITIAL_EMAIL` / `ADMIN_INITIAL_PASSWORD`, set a new password, then delete `ADMIN_INITIAL_PASSWORD` from the environment.
 
 ## 7. Domain, SSL & redirects
 
-- hPanel → **Domains**: point `malakandtradesuae.com` and `www` to the app (Hostinger nameservers or A/CNAME records shown in hPanel).
-- hPanel → **Security → SSL**: install the free SSL certificate for both `malakandtradesuae.com` and `www.malakandtradesuae.com`; enable **Force HTTPS**.
+- hPanel → **Domains**: point `malakandthreadsuae.com` and `www` to the app (Hostinger nameservers or A/CNAME records shown in hPanel).
+- hPanel → **Security → SSL**: install the free SSL certificate for both `malakandthreadsuae.com` and `www.malakandthreadsuae.com`; enable **Force HTTPS**.
 - The app itself 301-redirects `www.` → apex and sends HSTS. Check:
-  `curl -I http://www.malakandtradesuae.com` → ends at `https://malakandtradesuae.com/`.
+  `curl -I http://www.malakandthreadsuae.com` → ends at `https://malakandthreadsuae.com/`.
 
 ## 8. (Alternative) Hostinger VPS
 
@@ -98,7 +98,7 @@ git clone git@github.com:<you>/malakand-threads.git && cd malakand-threads
 cp .env.example .env && nano .env      # production values
 npm ci && npm run build:deploy && npm run db:seed
 pm2 start npm --name malakand -- start && pm2 save && pm2 startup
-# Nginx reverse proxy → http://127.0.0.1:3000, then: sudo certbot --nginx -d malakandtradesuae.com -d www.malakandtradesuae.com
+# Nginx reverse proxy → http://127.0.0.1:3000, then: sudo certbot --nginx -d malakandthreadsuae.com -d www.malakandthreadsuae.com
 ```
 Set `proxy_set_header X-Forwarded-Proto $scheme;` and `client_max_body_size 64m;` (video uploads).
 
@@ -121,4 +121,4 @@ Push to `main` → Hostinger redeploys (auto-deploy if enabled, otherwise click 
 - [ ] Stripe test payment + webhook delivered (Stripe Dashboard → Webhooks → event 200)
 - [ ] Image upload in admin and display on the storefront
 - [ ] `robots.txt`, `sitemap.xml`, canonical URLs on the live domain
-- [ ] `npm run seo:audit -- https://malakandtradesuae.com` (from your computer)
+- [ ] `npm run seo:audit -- https://malakandthreadsuae.com` (from your computer)

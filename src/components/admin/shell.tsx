@@ -5,7 +5,7 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import {
-  BarChart3, Boxes, FileText, FolderTree, Gauge, Home, LogOut, Mail, Menu, MessageSquareQuote, Package, Settings, ShieldCheck, ShoppingCart, Star, Tag, Tags, Truck, Users, UserCog, X, Newspaper, ExternalLink, Plus,
+  BarChart3, Boxes, FileText, FolderTree, Gauge, Home, LogOut, Mail, MailCheck, Menu, MessageSquareQuote, Package, Settings, ShieldCheck, ShoppingCart, Star, Tag, Tags, Truck, Users, UserCog, X, Newspaper, ExternalLink, Plus,
 } from "lucide-react";
 import { api } from "@/lib/client-api";
 import { cn } from "@/lib/utils";
@@ -15,6 +15,7 @@ const NAV: { href: string; label: string; icon: typeof Gauge; perm: string; grou
   { href: "/admin/orders", label: "Orders", icon: ShoppingCart, perm: "orders.read", group: "Shop" },
   { href: "/admin/courier", label: "Courier", icon: Truck, perm: "orders.read", group: "Shop" },
   { href: "/admin/messages", label: "Messages", icon: Mail, perm: "customers.read", group: "Shop" },
+  { href: "/admin/emails", label: "Email log", icon: MailCheck, perm: "orders.read", group: "Shop" },
   { href: "/admin/products", label: "Products", icon: Package, perm: "products.read", group: "Products" },
   { href: "/admin/inventory", label: "Stock", icon: Boxes, perm: "products.read", group: "Products" },
   { href: "/admin/categories", label: "Categories", icon: FolderTree, perm: "products.read", group: "Products" },

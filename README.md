@@ -1,6 +1,6 @@
 # MALAKAND THREADS — Premium UAE Fashion E-commerce
 
-Production-ready online store for **MALAKAND THREADS** (domain: `https://malakandtradesuae.com`) — women's dresses, abayas, premium shawls and fashion bags for the UAE, priced in AED with Cash on Delivery and online card payment.
+Production-ready online store for **MALAKAND THREADS** (domain: `https://malakandthreadsuae.com`) — women's dresses, abayas, premium shawls and fashion bags for the UAE, priced in AED with Cash on Delivery and online card payment.
 
 | Layer | Technology |
 |---|---|

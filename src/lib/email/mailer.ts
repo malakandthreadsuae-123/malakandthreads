@@ -1,6 +1,10 @@
 import "server-only";
 import nodemailer, { type Transporter } from "nodemailer";
+import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { AUTH_LINK_TEMPLATES, isAuthLinkEmail } from "@/lib/email/labels";
+
+const AUTH_LINK_TEMPLATE_LIST = [...AUTH_LINK_TEMPLATES];
 
 let transporter: Transporter | null | undefined;
 
@@ -24,38 +28,163 @@ function getTransporter(): Transporter | null {
   return transporter;
 }
 
-export type EmailMessage = { to: string; subject: string; html: string; text: string; template: string };
+/** Test hook — forget the cached SMTP transport (after changing SMTP env vars). */
+export function _resetEmailTransport() {
+  transporter = undefined;
+}
 
-/**
- * Sends an email. When SMTP is not configured the message is logged (status LOGGED)
- * so development and pre-launch environments keep working. Never throws — email
- * failures must not break checkout or order processing.
- */
-export async function sendEmail(msg: EmailMessage): Promise<boolean> {
-  if (!msg.to?.trim()) return false; // guest checkout without an email address
-  const t = getTransporter();
-  let status = "LOGGED";
-  let error: string | null = null;
-  try {
-    if (t) {
+export type EmailMessage = { to: string; subject: string; html: string; text: string; template: string };
+export type SendOptions = {
+  /** Order this email belongs to (shown in the admin order's notification history). */
+  orderId?: string;
+  /**
+   * Unique key for one notification, e.g. `order:<id>:status:SHIPPED`. A notification whose key was already
+   * sent (or is being sent) is skipped, so repeated requests, double clicks or webhook retries never send twice.
+   */
+  dedupeKey?: string;
+};
+export type SendResult = "SENT" | "LOGGED" | "FAILED" | "INVALID" | "DUPLICATE";
+
+const MAX_ATTEMPTS = 3;
+const RETRY_DELAYS_MS = process.env.NODE_ENV === "test" ? [0, 0] : [800, 2500];
+/** A PENDING row older than this is treated as abandoned (process crashed mid-send) and may be sent again. */
+const STALE_PENDING_MS = 10 * 60_000;
+const validAddress = (to: string) => z.string().email().max(191).safeParse(to.trim()).success;
+
+/** Temporary problems worth retrying: network errors, timeouts, SMTP 4xx replies. 5xx (bad address, auth) are permanent. */
+function isTransient(e: unknown) {
+  const err = e as { code?: string; responseCode?: number };
+  if (typeof err?.responseCode === "number") return err.responseCode >= 400 && err.responseCode < 500;
+  return ["ETIMEDOUT", "ECONNECTION", "ECONNRESET", "ECONNREFUSED", "ESOCKET", "EDNS", "EAI_AGAIN", "ETLS"].includes(err?.code ?? "") || err?.code === undefined;
+}
+
+/** Error text safe to store/log: no credentials, no message bodies; e-mail addresses are masked. */
+function safeError(e: unknown) {
+  const err = e as { code?: string; responseCode?: number; message?: string };
+  const msg = String(err?.message ?? "unknown error")
+    .replace(/([?&](?:token|t)=)[^\s&"'<>]+/gi, "$1<hidden>") // never store sign-in / order-access tokens
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "<email>")
+    .replace(/\b(password|passwd|pass|auth|secret|token)\b\s*[:=]\s*(?!<hidden>)\S+/gi, "$1=<hidden>");
+  return [err?.code, err?.responseCode, msg].filter(Boolean).join(" ").slice(0, 480);
+}
+
+const sleep = (ms: number) => (ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve());
+
+/** Sends with up to MAX_ATTEMPTS tries for temporary failures. Never throws. */
+async function deliver(t: Transporter, msg: EmailMessage): Promise<{ ok: true; attempts: number } | { ok: false; error: string; attempts: number }> {
+  let last: unknown;
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    try {
       await t.sendMail({
         from: process.env.EMAIL_FROM || "MALAKAND THREADS <contact@malakandthreadsuae.com>",
-        to: msg.to,
+        to: msg.to.trim(),
         subject: msg.subject,
         html: msg.html,
         text: msg.text,
       });
-      status = "SENT";
-    } else if (process.env.NODE_ENV !== "test") {
-      console.info(`[email:not-configured] to=${msg.to} subject="${msg.subject}" template=${msg.template}`);
+      return { ok: true, attempts: attempt };
+    } catch (e) {
+      last = e;
+      if (!isTransient(e) || attempt === MAX_ATTEMPTS) return { ok: false, error: safeError(e), attempts: attempt };
+      await sleep(RETRY_DELAYS_MS[attempt - 1] ?? 2500);
     }
-  } catch (e) {
-    status = "FAILED";
-    error = e instanceof Error ? e.message.slice(0, 480) : "unknown error";
-    console.error("[email] send failed", error);
   }
-  await prisma.emailLog
-    .create({ data: { to: msg.to.slice(0, 191), subject: msg.subject.slice(0, 255), template: msg.template, status, error } })
-    .catch(() => {});
-  return status === "SENT";
+  return { ok: false, error: safeError(last), attempts: MAX_ATTEMPTS };
+}
+
+/**
+ * Sends an email through the outbox. Never throws — email problems must never break checkout or order updates.
+ *  1. A log row is written first (status PENDING, with the message so it can be retried later).
+ *  2. With a dedupeKey, a notification that was already sent/queued is skipped ("DUPLICATE").
+ *  3. Invalid addresses are recorded as INVALID and not sent. Without SMTP settings the email is recorded as LOGGED.
+ *  4. Temporary SMTP failures are retried; the final outcome (SENT / FAILED) is stored on the row.
+ */
+export async function sendEmail(msg: EmailMessage, opts: SendOptions = {}): Promise<SendResult> {
+  if (!msg.to?.trim()) return "INVALID"; // e.g. an old guest order without an email address
+  try {
+    const row = await claim(msg, opts);
+    if (!row) return "DUPLICATE";
+    return await attempt(row.id, msg);
+  } catch (e) {
+    console.error("[email] outbox error", safeError(e));
+    return "FAILED";
+  }
+}
+
+/** Creates (or, for a failed/abandoned notification with the same key, re-claims) the outbox row. Returns null for duplicates. */
+async function claim(msg: EmailMessage, opts: SendOptions) {
+  // Sign-in-link emails (verify / password reset) are never copied into the database: the copy would hold a
+  // working token in plain text (AuthToken only stores its hash). They are sent from memory and not retryable.
+  const keepCopy = !isAuthLinkEmail(msg.template);
+  const data = {
+    to: msg.to.trim().slice(0, 191),
+    subject: msg.subject.slice(0, 255),
+    template: msg.template.slice(0, 60),
+    orderId: opts.orderId ?? null,
+    html: keepCopy ? msg.html : null,
+    text: keepCopy ? msg.text : null,
+  };
+  if (!opts.dedupeKey) return prisma.emailLog.create({ data: { ...data, status: "PENDING" } });
+  const key = opts.dedupeKey.slice(0, 160);
+  try {
+    return await prisma.emailLog.create({ data: { ...data, status: "PENDING", dedupeKey: key } });
+  } catch (e) {
+    if ((e as { code?: string })?.code !== "P2002") throw e; // unique violation = this notification already exists
+  }
+  // Only a FAILED notification, or one stuck in PENDING after a crash, may be taken over — atomically, so two
+  // concurrent requests can't both send it.
+  const taken = await prisma.emailLog.updateMany({
+    where: { dedupeKey: key, OR: [{ status: "FAILED" }, { status: "PENDING", updatedAt: { lt: new Date(Date.now() - STALE_PENDING_MS) } }] },
+    data: { ...data, status: "PENDING", error: null },
+  });
+  if (!taken.count) return null;
+  return prisma.emailLog.findUnique({ where: { dedupeKey: key } });
+}
+
+async function attempt(id: string, msg: EmailMessage): Promise<SendResult> {
+  if (!validAddress(msg.to)) {
+    await prisma.emailLog.update({ where: { id }, data: { status: "INVALID", error: "Invalid recipient email address", html: null, text: null } });
+    return "INVALID";
+  }
+  const t = getTransporter();
+  if (!t) {
+    if (process.env.NODE_ENV !== "test") console.info(`[email:not-configured] template=${msg.template} (set SMTP_HOST, SMTP_USER and SMTP_PASSWORD to send)`);
+    await prisma.emailLog.update({ where: { id }, data: { status: "LOGGED", error: "SMTP is not configured — email not sent" } }); // copy kept: can be sent with "Retry" once SMTP is set
+    return "LOGGED";
+  }
+  const res = await deliver(t, msg);
+  if (res.ok) {
+    await prisma.emailLog.update({ where: { id }, data: { status: "SENT", error: null, sentAt: new Date(), attempts: { increment: res.attempts }, html: null, text: null } });
+    return "SENT";
+  }
+  console.error(`[email] send failed template=${msg.template} attempts=${res.attempts}: ${res.error}`);
+  await prisma.emailLog.update({ where: { id }, data: { status: "FAILED", error: res.error, attempts: { increment: res.attempts } } });
+  return "FAILED";
+}
+
+/**
+ * Re-sends one FAILED (or LOGGED, once SMTP is configured) email from its stored copy. Used by the admin "Retry" button.
+ * Sign-in-link emails are never retried (no copy exists; the person requests a new link instead).
+ */
+export async function retryEmail(id: string): Promise<SendResult> {
+  const taken = await prisma.emailLog.updateMany({
+    where: { id, status: { in: ["FAILED", "LOGGED"] }, html: { not: null }, template: { notIn: AUTH_LINK_TEMPLATE_LIST } },
+    data: { status: "PENDING", error: null },
+  });
+  if (!taken.count) return "DUPLICATE";
+  const row = await prisma.emailLog.findUniqueOrThrow({ where: { id } });
+  return attempt(id, { to: row.to, subject: row.subject, html: row.html!, text: row.text ?? "", template: row.template });
+}
+
+/** Retries recent FAILED emails (for a scheduled job). Returns how many were sent. */
+export async function retryFailedEmails(limit = 20): Promise<{ tried: number; sent: number }> {
+  const rows = await prisma.emailLog.findMany({
+    where: { status: "FAILED", html: { not: null }, template: { notIn: AUTH_LINK_TEMPLATE_LIST }, attempts: { lt: 12 }, createdAt: { gt: new Date(Date.now() - 3 * 24 * 3600_000) } },
+    orderBy: { updatedAt: "asc" },
+    take: limit,
+    select: { id: true },
+  });
+  let sent = 0;
+  for (const r of rows) if ((await retryEmail(r.id)) === "SENT") sent++;
+  return { tried: rows.length, sent };
 }

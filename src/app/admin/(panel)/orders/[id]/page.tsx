@@ -14,6 +14,8 @@ import { adminBtnOutline, Card, NoAccess, PageHeader, StatusBadge } from "@/comp
 import { CodPaymentButtons, IntlShippingFeeForm, OrderNoteForm, OrderStatusForm } from "@/components/admin/order-actions";
 import { WhatsAppIcon } from "@/components/ui/icons";
 import { CenturyShipmentPanel, type CenturyPanelShipment } from "@/components/admin/century-shipment";
+import { EmailRetryButton } from "@/components/admin/email-history";
+import { AUDIENCE_LABELS, EMAIL_STATUS_LABELS, EMAIL_STATUS_TONE, emailAudience, emailTypeLabel, isRetryable } from "@/lib/email/labels";
 import { centuryConfig } from "@/lib/courier/century";
 import { bookingDefaults, CENTURY, COURIER_ELIGIBLE_STATUSES } from "@/lib/services/courier";
 
@@ -28,6 +30,13 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
     include: { items: true, shipment: true, payments: { orderBy: { createdAt: "asc" } }, history: { orderBy: { createdAt: "asc" } }, notes: { orderBy: { createdAt: "desc" } }, user: { select: { id: true, name: true } } },
   });
   if (!o) notFound();
+  // Notification history (no message bodies or credentials — just what was sent, to whom and the outcome).
+  const emails = await prisma.emailLog.findMany({
+    where: { orderId: o.id },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    select: { id: true, to: true, subject: true, template: true, status: true, error: true, attempts: true, createdAt: true, sentAt: true },
+  });
   const canWrite = admin.permissions.includes(PERMISSIONS.ORDERS_WRITE);
   const status = o.status as OrderStatusValue;
   const onlinePending = o.paymentMethod === "STRIPE" && o.paymentStatus !== "PAID";
@@ -130,6 +139,27 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
                 </li>
               ))}
             </ol>
+          </Card>
+          <Card title="Email notifications">
+            {emails.length === 0 ? (
+              <p className="text-[13px] text-muted">No emails recorded for this order yet.</p>
+            ) : (
+              <ul className="divide-y divide-line text-[13px]">
+                {emails.map((e) => (
+                  <li key={e.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-2.5">
+                    <div className="min-w-0">
+                      <p className="font-medium">{emailTypeLabel(e.template)} <span className="text-[11px] font-normal text-muted">({AUDIENCE_LABELS[emailAudience(e.template) ?? "admin-other"]})</span></p>
+                      <p className="break-all text-[12px] text-muted">To {e.to} · {formatDateTime(e.sentAt ?? e.createdAt)}{e.attempts > 1 ? ` · ${e.attempts} attempts` : ""}</p>
+                      {e.error && e.status !== "SENT" && <p className="mt-0.5 text-[12px] text-danger">{e.error}</p>}
+                    </div>
+                    <span className="flex items-center gap-2">
+                      <span className={`rounded px-2 py-0.5 text-[11px] font-medium ${EMAIL_STATUS_TONE[e.status] ?? "bg-sand text-charcoal"}`}>{EMAIL_STATUS_LABELS[e.status] ?? e.status}</span>
+                      {canWrite && isRetryable(e.status, e.template) && <EmailRetryButton emailId={e.id} />}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Card>
           <Card title="Internal notes">
             {canWrite && <OrderNoteForm orderId={o.id} />}

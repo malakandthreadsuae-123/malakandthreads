@@ -892,14 +892,26 @@ model AdminAuditLog {
   @@index([userId])
 }
 
+/// Email outbox + delivery log. Every email gets a row BEFORE it is sent; order notifications carry a
+/// unique dedupeKey so the same notification can never be sent twice (repeated requests, webhook retries).
+/// html/text are kept only while the email is not yet delivered, so failed emails can be retried.
 model EmailLog {
-  id        String   @id @default(cuid())
-  to        String   @db.VarChar(191)
-  subject   String   @db.VarChar(255)
-  template  String   @db.VarChar(60)
-  status    String   @db.VarChar(20) // SENT | LOGGED | FAILED
-  error     String?  @db.VarChar(500)
-  createdAt DateTime @default(now())
+  id          String    @id @default(cuid())
+  to          String    @db.VarChar(191)
+  subject     String    @db.VarChar(255)
+  template    String    @db.VarChar(60)
+  status      String    @db.VarChar(20) // PENDING | SENT | FAILED | LOGGED (SMTP not configured) | INVALID (bad address)
+  error       String?   @db.VarChar(500)
+  orderId     String?   @db.VarChar(191)
+  dedupeKey   String?   @unique @db.VarChar(160)
+  attempts    Int       @default(0)
+  html        String?   @db.MediumText
+  text        String?   @db.MediumText
+  sentAt      DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @default(now()) @updatedAt
 
   @@index([createdAt])
+  @@index([orderId, createdAt])
+  @@index([status, updatedAt])
 }

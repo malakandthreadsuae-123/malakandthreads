@@ -4,7 +4,7 @@ Copy `.env.example` to `.env` and fill in values. `.env` is git-ignored. In prod
 
 | Variable | Required | Example / format | Notes |
 |---|---|---|---|
-| `NEXT_PUBLIC_SITE_URL` | yes | `https://malakandtradesuae.com` | Used for canonicals, sitemap, emails. In production, localhost/staging values are ignored and the real domain is used. |
+| `NEXT_PUBLIC_SITE_URL` | yes | `https://malakandthreadsuae.com` | Used for canonicals, sitemap, emails. In production, localhost/staging values are ignored and the real domain is used. |
 | `DATABASE_URL` | yes | `mysql://user:pass@host:3306/db` | MySQL 8 / MariaDB 10.4+. URL-encode special characters in the password. |
 | `TEST_DATABASE_URL` | tests only | `mysql://…/malakand_threads_test` | Must contain "test" in the database name. Tests never touch `DATABASE_URL`. |
 | `AUTH_SECRET` | yes (prod) | 64 random chars | Server refuses to start auth flows in production without it. |
@@ -12,7 +12,7 @@ Copy `.env.example` to `.env` and fill in values. `.env` is git-ignored. In prod
 | `ADMIN_INITIAL_PASSWORD` | seed | ≥ 12 chars | Used only by `db:seed` / `admin:create`. Forced change on first login. Remove after setup. |
 | `SMTP_HOST` `SMTP_PORT` `SMTP_SECURE` `SMTP_USER` `SMTP_PASSWORD` | for email | see EMAIL_SETUP | When empty, emails are logged (EmailLog table) instead of sent. |
 | `EMAIL_FROM` | for email | `MALAKAND THREADS <contact@malakandthreadsuae.com>` | Must be an address your SMTP account may send from. |
-| `ADMIN_NOTIFICATION_EMAIL` | optional | `contact@malakandthreadsuae.com` | New-order and contact-form alerts. |
+| `ADMIN_NOTIFICATION_EMAIL` | for admin alerts | `contact@malakandthreadsuae.com` (no built-in default — must be set) | Receives one alert per new order (and contact-form messages). If empty, no new-order alert is sent. |
 | `STRIPE_SECRET_KEY` | for cards | `sk_test_…` / `sk_live_…` | When empty, card payment is hidden at checkout (COD only). |
 | `STRIPE_WEBHOOK_SECRET` | for cards | `whsec_…` | Required to confirm payments via webhook. |
 | `UPLOAD_DIR` | yes | `storage/uploads` (dev), absolute path (prod) | Must be writable and persistent; outside `public/`. |

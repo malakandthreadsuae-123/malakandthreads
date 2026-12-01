@@ -1,6 +1,6 @@
 # Admin Guide
 
-Dashboard: **https://malakandtradesuae.com/admin** (locally `http://localhost:3000/admin`).
+Dashboard: **https://malakandthreadsuae.com/admin** (locally `http://localhost:3000/admin`).
 
 ## First sign-in
 

@@ -228,12 +228,30 @@ export async function loadOrderEmailData(orderId: string, db: Tx = prisma): Prom
   return { ...o, items: o.items, shipment: o.shipment };
 }
 
+/**
+ * Where new-order alerts go. Only an address the owner explicitly configured in ADMIN_NOTIFICATION_EMAIL is used —
+ * never a built-in default. When it is not set, no admin alert is sent (and a warning is logged).
+ */
+export function adminNotificationEmail() {
+  return (process.env.ADMIN_NOTIFICATION_EMAIL || "").trim();
+}
+
+/** One admin alert per order, whichever path (COD checkout or online payment) reaches it first. */
+async function notifyAdminNewOrder(data: NonNullable<Awaited<ReturnType<typeof loadOrderEmailData>>>) {
+  const adminTo = adminNotificationEmail();
+  if (!adminTo) {
+    if (process.env.NODE_ENV !== "test") console.warn(`[email] ADMIN_NOTIFICATION_EMAIL is not set — no new-order alert sent for ${data.orderNumber}`);
+    return;
+  }
+  await sendEmail(adminNewOrderEmail(adminTo, data), { orderId: data.id, dedupeKey: `order:${data.id}:admin:new-order` });
+}
+
+/** After a COD / pay-later order is saved: "order received" to the customer + one new-order alert to the admin. */
 export async function sendOrderPlacedEmails(orderId: string) {
   const data = await loadOrderEmailData(orderId);
   if (!data) return;
-  await sendEmail(orderConfirmationEmail(data));
-  const adminTo = process.env.ADMIN_NOTIFICATION_EMAIL || (await getSettings()).contactEmail;
-  if (adminTo) await sendEmail(adminNewOrderEmail(adminTo, data));
+  await sendEmail(orderConfirmationEmail(data), { orderId, dedupeKey: `order:${orderId}:customer:received` });
+  await notifyAdminNewOrder(data);
 }
 
 /** Restores reserved stock for an order exactly once (guarded by stockRestored flag). */
@@ -338,7 +356,8 @@ export async function updateOrderStatus(orderId: string, upd: StatusUpdate, acto
 
   if (upd.notifyCustomer !== false && result.from !== upd.status) {
     const data = await loadOrderEmailData(orderId);
-    if (data) await sendEmail(orderStatusEmail(data, upd.status, upd.note));
+    // One email per order per status — repeating the same change (double click, retry) never sends it twice.
+    if (data) await sendEmail(orderStatusEmail(data, upd.status, upd.note), { orderId, dedupeKey: `order:${orderId}:customer:status:${upd.status}` });
   }
   return result.order;
 }
@@ -381,9 +400,9 @@ export async function markOrderPaid(params: { orderId: string; providerRef: stri
   if (changed) {
     const data = await loadOrderEmailData(params.orderId);
     if (data) {
-      await sendEmail(paymentConfirmedEmail(data));
-      const adminTo = process.env.ADMIN_NOTIFICATION_EMAIL || (await getSettings()).contactEmail;
-      if (adminTo) await sendEmail(adminNewOrderEmail(adminTo, data));
+      // Webhook retries / the success-page check can both confirm payment — the keys keep it to one email each.
+      await sendEmail(paymentConfirmedEmail(data), { orderId: data.id, dedupeKey: `order:${data.id}:customer:payment-confirmed` });
+      await notifyAdminNewOrder(data);
     }
   }
   return changed;
