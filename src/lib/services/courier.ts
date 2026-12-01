@@ -298,3 +298,82 @@ export async function courierStats() {
     byStatus: statuses.map((r) => ({ status: r.courierStatus ?? "Not tracked yet", count: r._count._all })).sort((a, b) => b.count - a.count),
   };
 }
+
+// ───────────── Confirm order + automatic Century booking ─────────────
+
+/** Courier details the admin confirms in the "Confirm order" dialog (no retry flag: automatic booking never re-sends). */
+export const confirmCourierSchema = centuryBookingSchema.omit({ confirmRetry: true });
+
+export type ConfirmBookingResult =
+  | { status: "BOOKED"; consignmentNumber: string; env: string | null; alreadyBooked: boolean }
+  | { status: "FAILED"; message: string; fields?: Record<string, string> }
+  | { status: "UNKNOWN"; message: string }
+  | { status: "IN_PROGRESS"; message: string }
+  | { status: "SKIPPED"; message: string };
+
+/** Why this order cannot be booked automatically right now (null = it can). Mirrors bookCenturyShipment's own checks. */
+export function autoBookingBlocker(order: { country: string; paymentMethod: string; paymentStatus: string }): string | null {
+  const cfg = centuryConfig();
+  if (!cfg.ok) return `Century Express is not configured: ${cfg.reason}`;
+  if (!isHomeCountry(order.country)) return "International order — Century Express delivers inside the UAE only. Arrange international shipping separately.";
+  if (order.paymentMethod === "STRIPE" && order.paymentStatus !== "PAID") return "Online payment has not been confirmed for this order.";
+  return null;
+}
+
+/**
+ * Admin "Confirm order": (1) confirms the order through the normal status rules (stock, payment, transitions,
+ * customer email), then (2) books Century Express ONCE through the existing locked booking flow.
+ *  • Repeating it never creates a second consignment (existing consignment is returned, a running request is reported).
+ *  • A timeout / unclear reply is stored as UNCERTAIN and is NEVER retried automatically.
+ *  • A failed booking leaves the order Confirmed and reports Century's reason.
+ */
+export async function confirmOrderAndBook(
+  orderId: string,
+  courier: z.infer<typeof confirmCourierSchema> | null,
+  opts: { notifyCustomer: boolean },
+  actor: Actor,
+  updateStatus: (orderId: string, upd: { status: "CONFIRMED"; notifyCustomer: boolean; note?: string | null }, actor: Actor) => Promise<unknown>,
+): Promise<{ confirmed: boolean; alreadyConfirmed: boolean; booking: ConfirmBookingResult }> {
+  const order = await prisma.order.findUnique({ where: { id: orderId }, include: { shipment: true } });
+  if (!order) throw new ApiError(404, "NOT_FOUND", "Order not found");
+
+  // ── 1. confirm (idempotent: an already-confirmed order is not changed again) ──
+  let alreadyConfirmed = false;
+  if (order.status === "PENDING") {
+    await updateStatus(orderId, { status: "CONFIRMED", notifyCustomer: opts.notifyCustomer }, actor);
+  } else if (COURIER_ELIGIBLE_STATUSES.includes(order.status as OrderStatusValue)) {
+    alreadyConfirmed = true;
+  } else {
+    throw new ApiError(409, "INVALID_TRANSITION", `This order is ${order.status.toLowerCase().replace(/_/g, " ")} and cannot be confirmed.`);
+  }
+
+  // ── 2. book (never more than once) ──
+  const fresh = await prisma.shipment.findUnique({ where: { orderId } });
+  if (fresh?.consignmentNumber) return { confirmed: true, alreadyConfirmed, booking: { status: "BOOKED", consignmentNumber: fresh.consignmentNumber, env: fresh.providerEnv, alreadyBooked: true } };
+  if (fresh?.bookingStatus === "UNCERTAIN")
+    return { confirmed: true, alreadyConfirmed, booking: { status: "UNKNOWN", message: "A previous booking request had an unclear result, so a consignment may already exist. Check with Century Express and link the number — nothing was re-sent." } };
+  if (fresh?.bookingStatus === "REQUESTING")
+    return { confirmed: true, alreadyConfirmed, booking: { status: "IN_PROGRESS", message: "A booking request for this order is already in progress. Refresh in a moment — nothing was re-sent." } };
+  const blocker = autoBookingBlocker(order);
+  if (blocker) return { confirmed: true, alreadyConfirmed, booking: { status: "SKIPPED", message: blocker } };
+  if (!courier) return { confirmed: true, alreadyConfirmed, booking: { status: "SKIPPED", message: "Courier details were not provided — book the shipment from the courier section." } };
+
+  try {
+    const s = await bookCenturyShipment(orderId, { ...courier, confirmRetry: false }, actor);
+    return { confirmed: true, alreadyConfirmed, booking: { status: "BOOKED", consignmentNumber: s.consignmentNumber!, env: s.providerEnv, alreadyBooked: false } };
+  } catch (e) {
+    // The stored state is the source of truth: UNCERTAIN means "maybe created" — never treat it as a plain failure.
+    const after = await prisma.shipment.findUnique({ where: { orderId } });
+    const message = e instanceof Error ? e.message : "Courier booking failed";
+    if (after?.consignmentNumber) return { confirmed: true, alreadyConfirmed, booking: { status: "BOOKED", consignmentNumber: after.consignmentNumber, env: after.providerEnv, alreadyBooked: true } };
+    if (after?.bookingStatus === "UNCERTAIN") return { confirmed: true, alreadyConfirmed, booking: { status: "UNKNOWN", message } };
+    if (e instanceof ApiError && e.code === "IN_PROGRESS") return { confirmed: true, alreadyConfirmed, booking: { status: "IN_PROGRESS", message } };
+    const fields = e instanceof ApiError && e.fields ? (e.fields as Record<string, string>) : undefined;
+    // Rejected before reaching Century (e.g. incomplete address): record it so the courier section shows why.
+    if (!after?.bookingStatus) {
+      const failure = { provider: CENTURY, bookingStatus: "FAILED" as const, lastError: `Not sent to Century: ${message}${fields ? ` (${Object.values(fields).join("; ")})` : ""}`.slice(0, 500), lastErrorAt: new Date() };
+      await prisma.shipment.upsert({ where: { orderId }, create: { orderId, ...failure }, update: failure }).catch(() => {});
+    }
+    return { confirmed: true, alreadyConfirmed, booking: { status: "FAILED", message, fields } };
+  }
+}
