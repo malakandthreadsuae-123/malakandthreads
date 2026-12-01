@@ -47,7 +47,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
             <td className="px-4 py-3">{u.phone ?? "—"}</td>
             <td className="px-4 py-3">{u._count.orders}</td>
             <td className="px-4 py-3 text-[12px]">{formatDate(u.createdAt)}</td>
-            <td className="px-4 py-3"><StatusBadge status={u.isActive ? "ACTIVE" : "INACTIVE"} /></td>
+            <td className="px-4 py-3"><StatusBadge status={u.isActive ? "ACTIVE" : "INACTIVE"} label={u.isActive ? "Active" : "Disabled"} /></td>
           </tr>
         ))}
       </Table>

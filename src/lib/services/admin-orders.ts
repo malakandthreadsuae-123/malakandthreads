@@ -10,7 +10,7 @@ export function adminOrderWhere(sp: URLSearchParams): Prisma.OrderWhereInput {
   const status = sp.get("status");
   if (status && (ORDER_STATUSES as readonly string[]).includes(status)) where.status = status as Prisma.OrderWhereInput["status"];
   const pay = sp.get("payment");
-  if (pay === "COD" || pay === "STRIPE") where.paymentMethod = pay;
+  if (pay === "COD" || pay === "STRIPE" || pay === "INVOICE") where.paymentMethod = pay;
   const ps = sp.get("paymentStatus");
   if (ps) where.paymentStatus = ps as Prisma.OrderWhereInput["paymentStatus"];
   const emirate = sp.get("emirate");

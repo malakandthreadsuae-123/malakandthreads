@@ -3,14 +3,15 @@ import { pageAdmin, type SP } from "@/lib/admin-page";
 import { PERMISSIONS } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
-import { formatDateTime } from "@/lib/utils";
-import { deliveryRegionLabel, ORDER_STATUS_LABELS, type OrderStatusValue } from "@/lib/constants";
+import { cn, formatDateTime } from "@/lib/utils";
+import { ORDER_STATUS_LABELS, type OrderStatusValue } from "@/lib/constants";
 import { centuryConfig } from "@/lib/courier/century";
 import { CENTURY, CENTURY_COUNTRY, COURIER_ELIGIBLE_STATUSES, courierStats } from "@/lib/services/courier";
-import { AdminPagination, adminBtnOutline, adminInput, Card, NoAccess, PageHeader, StatTile, StatusBadge, Table } from "@/components/admin/ui";
+import { AdminPagination, adminBtnOutline, adminInput, Card, MobileCard, MobileCards, NoAccess, PageHeader, PillTabs, StatTile, StatusBadge, Table } from "@/components/admin/ui";
 import { CourierTestButton } from "@/components/admin/courier-test-button";
+import { CourierTrackButton } from "@/components/admin/courier-track-button";
 
-export const metadata = { title: "Courier" };
+export const metadata = { title: "Century Express" };
 
 const TABS = [
   { key: "", label: "All shipments" },
@@ -18,7 +19,7 @@ const TABS = [
   { key: "booked", label: "Booked" },
   { key: "delivered", label: "Delivered" },
   { key: "failed", label: "Failed" },
-  { key: "uncertain", label: "Needs checking" },
+  { key: "uncertain", label: "Outcome unknown" },
 ] as const;
 const PER_PAGE = 25;
 
@@ -70,7 +71,7 @@ export default async function CourierPage({ searchParams }: { searchParams: SP }
         country: true,
         region: true,
         status: true,
-        shipment: { select: { provider: true, consignmentNumber: true, bookingStatus: true, courierStatus: true, lastTrackedAt: true, providerEnv: true, lastError: true } },
+        shipment: { select: { provider: true, consignmentNumber: true, bookingStatus: true, courierStatus: true, lastTrackedAt: true, bookedAt: true, providerEnv: true, lastError: true } },
       },
     }),
   ]);
@@ -79,92 +80,103 @@ export default async function CourierPage({ searchParams }: { searchParams: SP }
 
   return (
     <div>
-      <PageHeader title="Courier" description="Century Express shipments booked from orders" actions={cfg.ok ? <CourierTestButton /> : undefined} />
+      <PageHeader title="Century Express" description="Courier bookings made from orders. Book a shipment from the order page; track it here or there." actions={cfg.ok ? <CourierTestButton /> : undefined} />
 
-      <Card className="mb-6">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13.5px]">
-          <span>
-            <span className="text-muted">Courier provider:</span> <strong>Century Express</strong>
-          </span>
-          <span>
-            <span className="text-muted">Environment:</span>{" "}
-            {cfg.ok ? (
-              <strong className={cfg.config.env === "live" ? "text-success" : "text-warning"}>{cfg.config.env === "live" ? "LIVE" : "UAT (test — not real deliveries)"}</strong>
-            ) : (
-              <strong className="text-danger">Not configured</strong>
-            )}
-          </span>
-          <span>
-            <span className="text-muted">Country:</span> {CENTURY_COUNTRY}
-          </span>
-        </div>
-        {!cfg.ok && <p className="mt-2 text-[13px] text-muted">{cfg.reason}</p>}
-      </Card>
-
-      <div className="mb-6 grid gap-3 sm:grid-cols-3 xl:grid-cols-6">
-        <StatTile label="Total shipments" value={stats.total} />
-        <StatTile label="Awaiting booking" value={stats.awaiting} hint="eligible orders" tone={stats.awaiting ? "warning" : undefined} />
-        <StatTile label="Booked" value={stats.booked} />
-        <StatTile label="Delivered" value={stats.delivered} hint="Century status: Delivered" tone="success" />
-        <StatTile label="Failed requests" value={stats.failed} tone={stats.failed ? "danger" : undefined} />
-        <StatTile label="Needs checking" value={attention} hint="unclear outcome" tone={attention ? "warning" : undefined} />
+      <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-line bg-white px-4 py-3 text-[13.5px] shadow-[0_1px_2px_rgba(5,10,36,0.04)]">
+        <span>
+          <span className="text-muted">Connection:</span>{" "}
+          {cfg.ok ? (
+            <strong className={cfg.config.env === "live" ? "text-success" : "text-warning"}>{cfg.config.env === "live" ? "Live" : "UAT — test only, no real deliveries"}</strong>
+          ) : (
+            <strong className="text-danger">Not configured</strong>
+          )}
+        </span>
+        <span><span className="text-muted">Delivers to:</span> {CENTURY_COUNTRY}</span>
+        {!cfg.ok && <span className="w-full text-[13px] text-muted">{cfg.reason}</span>}
       </div>
 
-      {stats.byStatus.length > 0 && (
-        <p className="mb-4 flex flex-wrap gap-2 text-[12.5px]">
-          <span className="text-muted">Latest Century statuses:</span>
-          {stats.byStatus.map((b) => (
-            <span key={b.status} className="rounded bg-sand px-2 py-0.5">
-              {b.status} · {b.count}
-            </span>
-          ))}
-        </p>
-      )}
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Link href="/admin/courier?tab=awaiting" className="rounded-xl transition hover:ring-2 hover:ring-primary/20"><StatTile label="Awaiting booking" value={stats.awaiting} hint="Confirmed orders without a consignment" tone={stats.awaiting ? "warning" : undefined} /></Link>
+        <Link href="/admin/courier?tab=booked" className="rounded-xl transition hover:ring-2 hover:ring-primary/20"><StatTile label="Booked" value={stats.booked} /></Link>
+        <Link href="/admin/courier?tab=delivered" className="rounded-xl transition hover:ring-2 hover:ring-primary/20"><StatTile label="Delivered" value={stats.delivered} hint="As reported by Century" tone="success" /></Link>
+        <Link href={stats.failed ? "/admin/courier?tab=failed" : "/admin/courier?tab=uncertain"} className="rounded-xl transition hover:ring-2 hover:ring-primary/20"><StatTile label="Needs attention" value={stats.failed + attention} hint={`${stats.failed} failed · ${attention} unclear`} tone={stats.failed + attention ? "danger" : undefined} /></Link>
+      </div>
 
-      <nav className="mb-4 flex flex-wrap gap-1.5 text-[12.5px]" aria-label="Filter shipments">
-        {TABS.map((t) => (
-          <Link key={t.key} href={t.key ? `/admin/courier?tab=${t.key}` : "/admin/courier"} className={`rounded border px-3 py-1.5 ${tab === t.key ? "border-charcoal bg-charcoal text-ivory" : "border-line bg-white"}`}>
-            {t.label}
-          </Link>
-        ))}
-      </nav>
+      <PillTabs label="Filter shipments" items={TABS.map((t) => ({ href: t.key ? `/admin/courier?tab=${t.key}` : "/admin/courier", label: t.label, active: tab === t.key }))} />
       <form className="mb-5 flex gap-2" role="search">
         {tab && <input type="hidden" name="tab" value={tab} />}
-        <input name="q" defaultValue={q} placeholder="Consignment #, order #, customer, city, phone…" className={adminInput} aria-label="Search shipments" />
+        <input name="q" defaultValue={q} placeholder="Consignment #, order #, customer, city or phone" className={adminInput} aria-label="Search shipments" />
         <button className={adminBtnOutline}>Search</button>
       </form>
 
-      <Table headers={["Consignment", "Order", "Customer", "City", "Country", "Booking", "Courier status", "Last tracking update"]} empty={!rows.length}>
+      <Table desktopOnly headers={["Consignment", "Order", "Customer", "Booking status", "Latest tracking status", "Booked", { label: "", className: "text-right" }]} empty={!rows.length} emptyText={q || tab ? "No shipments match." : "No courier bookings yet."}>
         {rows.map((o) => {
           const s = o.shipment?.provider === CENTURY ? o.shipment : null;
           return (
-            <tr key={o.id} className="border-t border-line align-top">
-              <td className="px-3 py-2.5 font-mono text-[13px]">
+            <tr key={o.id} className="align-top">
+              <td className="whitespace-nowrap px-4 py-3 font-mono text-[13px]">
                 {s?.consignmentNumber ?? <span className="font-sans text-muted">—</span>}
-                {s?.providerEnv === "uat" && s.consignmentNumber && <span className="ml-1 rounded bg-warning/15 px-1 font-sans text-[10px] text-warning">UAT</span>}
+                {s?.providerEnv === "uat" && s.consignmentNumber && <span className="ml-1.5 rounded bg-[#fff4e0] px-1.5 py-0.5 font-sans text-[10.5px] font-medium text-warning">UAT</span>}
               </td>
-              <td className="px-3 py-2.5">
-                <Link href={`/admin/orders/${o.id}`} className="font-medium hover:underline">{o.orderNumber}</Link>
-                <span className="block text-[11.5px] text-muted">{ORDER_STATUS_LABELS[o.status as OrderStatusValue]}</span>
+              <td className="whitespace-nowrap px-4 py-3">
+                <Link href={`/admin/orders/${o.id}`} className="font-medium text-navy hover:text-primary">{o.orderNumber}</Link>
+                <span className="block text-[12px] text-muted">{ORDER_STATUS_LABELS[o.status as OrderStatusValue]}</span>
               </td>
-              <td className="px-3 py-2.5">{o.fullName}</td>
-              <td className="px-3 py-2.5">
-                {o.city}
-                <span className="block text-[11.5px] text-muted">{deliveryRegionLabel(o)}</span>
+              <td className="px-4 py-3"><span className="block max-w-[160px] truncate whitespace-nowrap">{o.fullName}</span><span className="block text-[12px] text-muted">{o.city}</span></td>
+              <td className="px-4 py-3">
+                {s?.bookingStatus ? <StatusBadge status={s.bookingStatus} /> : <span className="text-[12.5px] text-muted">Not booked</span>}
+                {s && s.bookingStatus !== "BOOKED" && s.lastError && <span className="mt-1 block max-w-[220px] truncate text-[12px] text-danger" title={s.lastError}>{s.lastError}</span>}
               </td>
-              <td className="px-3 py-2.5 text-[12px]">{CENTURY_COUNTRY}</td>
-              <td className="px-3 py-2.5">
-                {s?.bookingStatus ? <StatusBadge status={s.bookingStatus} /> : <span className="text-[12px] text-muted">Not booked</span>}
-                {s && s.bookingStatus !== "BOOKED" && s.lastError && (
-                  <span className="mt-1 block max-w-[220px] truncate text-[11px] text-danger" title={s.lastError}>{s.lastError}</span>
+              <td className="px-4 py-3">
+                {s?.courierStatus ?? <span className="text-muted">—</span>}
+                {s?.lastTrackedAt && <span className="block text-[12px] text-muted">Checked {formatDateTime(s.lastTrackedAt)}</span>}
+              </td>
+              <td className="whitespace-nowrap px-4 py-3 text-[13px]">{s?.bookedAt ? formatDateTime(s.bookedAt) : <span className="text-muted">—</span>}</td>
+              <td className="whitespace-nowrap px-4 py-3 text-right">
+                {s?.bookingStatus === "BOOKED" && s.consignmentNumber ? (
+                  <CourierTrackButton orderId={o.id} />
+                ) : (
+                  <Link href={`/admin/orders/${o.id}`} className="text-[13px] font-medium text-primary hover:underline">{s?.bookingStatus ? "Open order" : "Book from order"}</Link>
                 )}
               </td>
-              <td className="px-3 py-2.5">{s?.courierStatus ?? <span className="text-muted">—</span>}</td>
-              <td className="px-3 py-2.5 text-[12.5px]">{s?.lastTrackedAt ? formatDateTime(s.lastTrackedAt) : <span className="text-muted">—</span>}</td>
             </tr>
           );
         })}
       </Table>
+
+      <MobileCards empty={!rows.length} emptyText={q || tab ? "No shipments match." : "No courier bookings yet."}>
+        {rows.map((o) => {
+          const s = o.shipment?.provider === CENTURY ? o.shipment : null;
+          return (
+            <MobileCard key={o.id}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[12px] text-muted">AWB / Consignment</p>
+                  <p className="font-mono text-[15px] font-semibold">
+                    {s?.consignmentNumber ?? <span className="font-sans text-[13px] font-normal text-muted">Not booked</span>}
+                    {s?.providerEnv === "uat" && s.consignmentNumber && <span className="ml-1.5 rounded bg-[#fff4e0] px-1.5 py-0.5 font-sans text-[10.5px] font-medium text-warning">UAT</span>}
+                  </p>
+                </div>
+                {s?.bookingStatus ? <StatusBadge status={s.bookingStatus} /> : null}
+              </div>
+              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-line pt-3 text-[13px]">
+                <div><dt className="text-[12px] text-muted">Order</dt><dd><Link href={`/admin/orders/${o.id}`} className="font-medium text-primary">{o.orderNumber}</Link></dd></div>
+                <div className="min-w-0"><dt className="text-[12px] text-muted">Customer</dt><dd className="truncate">{o.fullName}</dd></div>
+                <div><dt className="text-[12px] text-muted">Tracking status</dt><dd>{s?.courierStatus ?? "—"}</dd></div>
+                <div><dt className="text-[12px] text-muted">Booked</dt><dd>{s?.bookedAt ? formatDateTime(s.bookedAt) : "—"}</dd></div>
+              </dl>
+              {s && s.bookingStatus !== "BOOKED" && s.lastError && <p className="mt-2 line-clamp-2 text-[12px] text-danger">{s.lastError}</p>}
+              <div className="mt-3 flex justify-end">
+                {s?.bookingStatus === "BOOKED" && s.consignmentNumber ? (
+                  <CourierTrackButton orderId={o.id} />
+                ) : (
+                  <Link href={`/admin/orders/${o.id}`} className={`${adminBtnOutline} w-full`}>{s?.bookingStatus ? "Open order" : "Book from order"}</Link>
+                )}
+              </div>
+            </MobileCard>
+          );
+        })}
+      </MobileCards>
       <AdminPagination basePath="/admin/courier" params={params} page={page} totalPages={Math.max(1, Math.ceil(total / PER_PAGE))} />
 
       <Card title="What this integration can do" className="mt-8">

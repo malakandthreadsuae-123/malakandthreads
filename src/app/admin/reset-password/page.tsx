@@ -5,7 +5,7 @@ export const metadata = { title: "Choose a new password", referrer: "no-referrer
 
 export default function Page() {
   return (
-    <main className="min-h-screen bg-[#f6f4f0]">
+    <main className="min-h-screen bg-[#f6f7fb]">
       <Suspense>
         <ResetForm adminMode />
       </Suspense>

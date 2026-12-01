@@ -41,6 +41,15 @@ type Props = {
   defaults: { weightKg: number | null; city: string; specialInstruction: string; codDue: number | null };
 };
 
+/** Plain-language booking states shown to staff. */
+const BOOKING_STATE: Record<string, { label: string; cls: string }> = {
+  NONE: { label: "Not booked", cls: "bg-sand text-muted" },
+  REQUESTING: { label: "Booking…", cls: "bg-[#fff4e0] text-warning" },
+  BOOKED: { label: "Booked", cls: "bg-[#e5f5ec] text-success" },
+  FAILED: { label: "Failed", cls: "bg-[#fdeaea] text-danger" },
+  UNCERTAIN: { label: "Outcome unknown", cls: "bg-[#fff4e0] text-warning" },
+};
+
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-AE", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dubai" }) : "—");
 const label = "mb-1 block text-[12px] font-medium";
 
@@ -115,7 +124,11 @@ export function CenturyShipmentPanel({ orderId, config, eligible, canWrite, ship
         ) : (
           <span className="rounded bg-sand px-2 py-0.5 text-[11px] font-semibold uppercase text-muted">Not configured</span>
         )}
-        {s?.providerEnv && booked && config.ok && s.providerEnv !== config.env && <span className="text-[12px] text-danger">Booked in {s.providerEnv.toUpperCase()}</span>}
+        {(() => {
+          const st = BOOKING_STATE[s?.bookingStatus ?? "NONE"] ?? BOOKING_STATE.NONE;
+          return <span className={`ml-auto rounded-full px-2.5 py-0.5 text-[12px] font-medium ${st.cls}`}>{st.label}</span>;
+        })()}
+        {s?.providerEnv && booked && config.ok && s.providerEnv !== config.env && <span className="w-full text-[12px] text-danger">Booked in {s.providerEnv.toUpperCase()}</span>}
       </div>
 
       {msg && (
@@ -128,7 +141,7 @@ export function CenturyShipmentPanel({ orderId, config, eligible, canWrite, ship
       {booked ? (
         <>
           <div className="rounded border border-line bg-sand/40 p-3">
-            <p className="text-[11px] uppercase tracking-wide text-muted">Consignment number</p>
+            <p className="text-[12px] text-muted">AWB / Consignment number</p>
             <p className="flex items-center gap-2 font-mono text-[18px] font-semibold">
               {s.consignmentNumber}
               <button
@@ -146,12 +159,13 @@ export function CenturyShipmentPanel({ orderId, config, eligible, canWrite, ship
               {copied && <span className="font-sans text-[11px] font-normal text-success">Copied</span>}
             </p>
             <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[12.5px]">
-              <dt className="text-muted">Courier status</dt>
+              {typeof s.payload?.BookingRefNo === "string" && (<><dt className="text-muted">Order reference</dt><dd>{s.payload.BookingRefNo}</dd></>)}
+              <dt className="text-muted">Latest tracking status</dt>
               <dd className="font-medium">{s.courierStatus ?? "Not tracked yet"}</dd>
               {s.courierStatusRemark && (<><dt className="text-muted">Remark</dt><dd>{s.courierStatusRemark}</dd></>)}
               <dt className="text-muted">Last update</dt>
               <dd>{fmt(s.lastTrackedAt)}</dd>
-              <dt className="text-muted">Booked</dt>
+              <dt className="text-muted">Booking date</dt>
               <dd>{fmt(s.bookedAt)}</dd>
             </dl>
           </div>

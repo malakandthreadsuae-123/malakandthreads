@@ -4,6 +4,7 @@ import { PERMISSIONS } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db";
 import { formatDate } from "@/lib/utils";
 import { Card, NoAccess, PageHeader, StatusBadge } from "@/components/admin/ui";
+import { FeedbackTabs } from "@/components/admin/feedback-tabs";
 import { ActionButton, DeleteButton } from "@/components/admin/forms";
 import { Stars } from "@/components/ui/primitives";
 
@@ -17,7 +18,8 @@ export default async function ReviewsPage({ searchParams }: { searchParams: SP }
   const reviews = await prisma.review.findMany({ where: { status }, include: { product: { select: { name: true, slug: true } }, user: { select: { name: true, email: true } } }, orderBy: { createdAt: "desc" }, take: 100 });
   return (
     <div>
-      <PageHeader title="Reviews" description="Only approved reviews appear on product pages and in Google rich results. Never edit or invent reviews." />
+      <PageHeader title="Reviews & Feedback" description="Only approved reviews appear on product pages and in Google rich results. Never edit or invent reviews." />
+      <FeedbackTabs active="reviews" permissions={admin.permissions} />
       <nav className="mb-4 flex gap-2 text-[13px]">
         {(["PENDING", "APPROVED", "REJECTED"] as const).map((s) => (
           <Link key={s} href={`/admin/reviews?status=${s}`} className={`rounded border px-3 py-1.5 ${status === s ? "border-charcoal bg-charcoal text-ivory" : "border-line bg-white"}`}>{s.toLowerCase()}</Link>

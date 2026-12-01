@@ -1,152 +1,194 @@
 import Link from "next/link";
-import Image from "next/image";
-import { Suspense } from "react";
 import path from "node:path";
-import { AlertTriangle, ExternalLink, FileSpreadsheet, Home, MessageSquareQuote, Plus, ShoppingCart } from "lucide-react";
-import { pageAdmin, type SP } from "@/lib/admin-page";
+import { AlertTriangle, ArrowRight, ExternalLink, Plus } from "lucide-react";
+import { pageAdmin } from "@/lib/admin-page";
 import { PERMISSIONS } from "@/lib/auth/permissions";
-import { resolveRange } from "@/lib/services/admin-orders";
-import { dashboardStats } from "@/lib/services/analytics";
 import { prisma } from "@/lib/db";
 import { formatAED } from "@/lib/money";
 import { formatDateTime } from "@/lib/utils";
+import { ORDER_STATUSES, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, type OrderStatusValue } from "@/lib/constants";
 import { emailConfigured } from "@/lib/email/mailer";
 import { stripeConfigured } from "@/lib/payments/stripe";
 import { getSettings } from "@/lib/settings";
-import { Card, NoAccess, PageHeader, StatTile, StatusBadge, Table } from "@/components/admin/ui";
-import { OrdersChart, RevenueChart } from "@/components/admin/charts";
-import { RangeFilter } from "@/components/admin/range-filter";
+import { adminBtn, adminBtnOutline, Card, MobileCard, MobileCards, NoAccess, PageHeader, StatTile, StatusBadge, Table } from "@/components/admin/ui";
 
 export const metadata = { title: "Dashboard" };
 
-export default async function Dashboard({ searchParams }: { searchParams: SP }) {
+/** Bar colour per status in the overview (matches the status badges). */
+const BAR: Partial<Record<OrderStatusValue, string>> = {
+  PENDING: "bg-[#f0b44c]",
+  CONFIRMED: "bg-primary",
+  PROCESSING: "bg-[#3b82f6]",
+  PACKED: "bg-[#3b82f6]",
+  SHIPPED: "bg-[#0ea5c6]",
+  OUT_FOR_DELIVERY: "bg-[#0ea5c6]",
+  DELIVERED: "bg-[#22a05a]",
+  CANCELLED: "bg-[#d64545]",
+  REFUNDED: "bg-[#9aa0b4]",
+};
+
+/** Everything here is read live from the database — no sample or estimated numbers. */
+export default async function Dashboard() {
   const admin = await pageAdmin(PERMISSIONS.DASHBOARD_VIEW);
   if (!admin) return <NoAccess />;
-  const sp = await searchParams;
-  const r = resolveRange(sp.range ?? "30d", sp.from, sp.to);
-  const [s, settings, pendingReviews, openRequests, demoCount, unread, pendingFeedback] = await Promise.all([
-    dashboardStats(r.start, r.end),
+  const can = (p: string) => admin.permissions.includes(p);
+  const [byStatus, totalProducts, liveProducts, recent, activity, settings, demoCount, pendingFeedback, pendingReviews, unread] = await Promise.all([
+    prisma.order.groupBy({ by: ["status"], _count: { _all: true } }),
+    prisma.product.count(),
+    prisma.product.count({ where: { status: "ACTIVE" } }),
+    prisma.order.findMany({ orderBy: { createdAt: "desc" }, take: 8, select: { id: true, orderNumber: true, fullName: true, total: true, status: true, paymentMethod: true, createdAt: true } }),
+    prisma.orderStatusHistory.findMany({ orderBy: { createdAt: "desc" }, take: 8, select: { id: true, status: true, note: true, createdAt: true, order: { select: { id: true, orderNumber: true, fullName: true } } } }),
     getSettings(),
-    prisma.review.count({ where: { status: "PENDING" } }),
-    prisma.dataRequest.count({ where: { status: "OPEN" } }),
     prisma.product.count({ where: { isDemo: true, status: "ACTIVE" } }),
-    prisma.contactMessage.count({ where: { isRead: false } }),
     prisma.testimonial.count({ where: { status: "PENDING" } }),
+    prisma.review.count({ where: { status: "PENDING" } }),
+    prisma.contactMessage.count({ where: { isRead: false } }),
   ]);
-  const showFinance = admin.permissions.includes(PERMISSIONS.REPORTS_VIEW) || admin.role.key === "super_admin";
-  const sc = (k: string) => s.statusCounts[k] ?? 0;
+  const count = (s: OrderStatusValue) => byStatus.find((b) => b.status === s)?._count._all ?? 0;
+  const totalOrders = byStatus.reduce((n, b) => n + b._count._all, 0);
+  const maxCount = Math.max(1, ...ORDER_STATUSES.map(count));
 
   const setup: string[] = [];
-  if (!emailConfigured()) setup.push("Email (SMTP) is not configured — emails are only logged. See EMAIL_SETUP.md.");
-  if (!stripeConfigured()) setup.push("Stripe keys are not configured — online card payment is hidden at checkout. See PAYMENT_GATEWAY_SETUP.md.");
-  if (!settings.whatsappChannelUrl) setup.push("WhatsApp Channel URL not set yet (Settings → WhatsApp).");
-  if (demoCount > 0) setup.push(`${demoCount} demonstration products are live. Replace them with real inventory and photos before launch (they are excluded from the Google Merchant feed).`);
-  if (!settings.analytics.ga4Id && !settings.analytics.gtmId) setup.push("Google Analytics / Tag Manager ID not set (Settings → SEO & analytics).");
-  // Uploaded photos must live outside the app folder, or a redeploy deletes them.
-  if (process.env.NODE_ENV === "production" && !path.isAbsolute(process.env.UPLOAD_DIR || "")) {
-    setup.unshift("IMPORTANT: UPLOAD_DIR is not an absolute folder outside the app. Uploaded product photos may disappear on the next deploy. In Hostinger set UPLOAD_DIR to e.g. /home/<your-user>/malakand-uploads (see HOSTINGER_DEPLOYMENT.md).");
-  }
-  const can = (p: string) => admin.permissions.includes(p);
-  const quick = [
-    can(PERMISSIONS.PRODUCTS_WRITE) && { href: "/admin/products/new", label: "Add a product", note: "Photos, price, sizes", Icon: Plus, primary: true },
-    can(PERMISSIONS.PRODUCTS_READ) && { href: "/admin/products", label: "All products", note: "Edit, hide, import CSV", Icon: FileSpreadsheet },
-    can(PERMISSIONS.ORDERS_READ) && { href: "/admin/orders", label: "Orders", note: sc("PENDING") ? `${sc("PENDING")} waiting` : "View & update", Icon: ShoppingCart },
-    can(PERMISSIONS.HOMEPAGE_WRITE) && { href: "/admin/homepage", label: "Homepage & banners", note: "Hero video, sections", Icon: Home },
-    can(PERMISSIONS.HOMEPAGE_WRITE) && { href: pendingFeedback ? "/admin/testimonials?tab=pending" : "/admin/testimonials", label: "Customer feedback", note: pendingFeedback ? `${pendingFeedback} waiting for approval` : "Reviews & WhatsApp screenshots", Icon: MessageSquareQuote },
-    { href: "/", label: "View live store", note: "Opens in a new tab", Icon: ExternalLink, external: true },
-  ].filter(Boolean) as { href: string; label: string; note: string; Icon: typeof Plus; primary?: boolean; external?: boolean }[];
+  if (process.env.NODE_ENV === "production" && !path.isAbsolute(process.env.UPLOAD_DIR || ""))
+    setup.push("UPLOAD_DIR is not an absolute folder outside the app — uploaded product photos may disappear on the next deploy (see HOSTINGER_DEPLOYMENT.md).");
+  if (!emailConfigured()) setup.push("Email (SMTP) is not configured — order emails are only logged, not sent (see EMAIL_DEPLOYMENT.md).");
+  if (!stripeConfigured()) setup.push("Stripe is not configured — online card payment is hidden at checkout.");
+  if (demoCount > 0) setup.push(`${demoCount} demonstration products are live — replace them with real products before launch.`);
+  if (!settings.analytics.ga4Id && !settings.analytics.gtmId) setup.push("Google Analytics / Tag Manager ID is not set (Settings → Analytics).");
+  const attention = [
+    pendingFeedback + pendingReviews > 0 && can(PERMISSIONS.HOMEPAGE_WRITE) && { href: "/admin/testimonials?tab=pending", text: `${pendingFeedback + pendingReviews} review${pendingFeedback + pendingReviews === 1 ? "" : "s"} waiting for approval` },
+    unread > 0 && can(PERMISSIONS.CUSTOMERS_READ) && { href: "/admin/messages", text: `${unread} unread message${unread === 1 ? "" : "s"}` },
+  ].filter(Boolean) as { href: string; text: string }[];
 
   return (
     <div>
-      <PageHeader title={`Welcome, ${admin.name.split(" ")[0]}`} description={`${r.label} · all amounts in AED`} />
-      {/* Quick actions */}
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-        {quick.map(({ href, label, note, Icon, primary, external }) => {
-          const cls = `group flex flex-col gap-3 rounded-md border p-4 transition ${primary ? "border-charcoal bg-charcoal text-ivory hover:bg-charcoal-soft" : "border-line bg-white hover:border-charcoal"}`;
-          const inner = (
-            <>
-              <span className={`flex h-9 w-9 items-center justify-center rounded-full ${primary ? "bg-gold text-charcoal" : "bg-sand text-gold-dark"}`}><Icon className="h-4 w-4" aria-hidden /></span>
-              <span>
-                <span className="block text-[14px] font-medium">{label}</span>
-                <span className={`block text-[12px] ${primary ? "text-ivory/60" : "text-muted"}`}>{note}</span>
-              </span>
-            </>
-          );
-          return external ? <a key={href} href={href} target="_blank" rel="noopener" className={cls}>{inner}</a> : <Link key={href} href={href} className={cls}>{inner}</Link>;
-        })}
-      </div>
-      {setup.length > 0 && admin.permissions.includes(PERMISSIONS.SETTINGS_WRITE) && (
-        <div className="mb-6 rounded-md border border-warning/30 bg-[#fff9ec] p-4 text-[13px]">
-          <p className="mb-2 flex items-center gap-2 font-medium text-warning"><AlertTriangle className="h-4 w-4" aria-hidden /> Launch checklist</p>
-          <ul className="list-disc space-y-1 pl-6 text-charcoal/80">{setup.map((t) => <li key={t}>{t}</li>)}</ul>
-        </div>
-      )}
-      <div className="mb-6">
-        <Suspense>
-          <RangeFilter />
-        </Suspense>
-      </div>
+      <PageHeader
+        title={`Welcome back, ${admin.name.split(" ")[0]}`}
+        description="Here is what is happening in your store."
+        actions={
+          <>
+            <a href="/" target="_blank" rel="noopener" className={adminBtnOutline}><ExternalLink className="h-4 w-4" aria-hidden /> View store</a>
+            {can(PERMISSIONS.PRODUCTS_WRITE) && <Link href="/admin/products/new" className={adminBtn}><Plus className="h-4 w-4" aria-hidden /> Add product</Link>}
+          </>
+        }
+      />
+
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {showFinance && <StatTile label="Revenue" value={formatAED(s.revenue)} hint={`VAT included: ${formatAED(s.vat)}`} />}
-        <StatTile label="Sales (orders)" value={s.salesCount} hint={`${s.itemsSold} items sold`} />
-        {showFinance && <StatTile label="Average order" value={formatAED(s.averageOrderValue)} />}
-        <StatTile label="All orders" value={s.totalOrders} hint="incl. cancelled" />
-        <StatTile label="Pending" value={sc("PENDING")} tone={sc("PENDING") ? "warning" : undefined} />
-        <StatTile label="Processing" value={sc("CONFIRMED") + sc("PROCESSING") + sc("PACKED")} />
-        <StatTile label="Delivered" value={sc("DELIVERED")} tone="success" />
-        <StatTile label="Cancelled" value={sc("CANCELLED") + sc("REFUNDED")} />
-        <StatTile label="Customers" value={s.totalCustomers} hint={`${s.newCustomers} new in period`} />
-        <StatTile label="Active products" value={s.totalProducts} />
-        <Link href="/admin/inventory?filter=low"><StatTile label="Low stock variants" value={s.lowStock} tone={s.lowStock ? "danger" : undefined} hint="View inventory →" /></Link>
-        <StatTile label="To review" value={pendingReviews + pendingFeedback + openRequests + unread} hint={`${pendingReviews + pendingFeedback} reviews & feedback · ${unread} messages · ${openRequests} data requests`} />
+        <Link href="/admin/orders" className="rounded-xl transition hover:ring-2 hover:ring-primary/20"><StatTile label="Total orders" value={totalOrders} hint="All time" /></Link>
+        <Link href="/admin/orders?status=PENDING" className="rounded-xl transition hover:ring-2 hover:ring-primary/20"><StatTile label="Pending orders" value={count("PENDING")} hint="Waiting for confirmation" tone={count("PENDING") ? "warning" : undefined} /></Link>
+        <Link href="/admin/orders?status=CONFIRMED" className="rounded-xl transition hover:ring-2 hover:ring-primary/20"><StatTile label="Confirmed orders" value={count("CONFIRMED")} hint="Ready to prepare & ship" /></Link>
+        <Link href="/admin/products" className="rounded-xl transition hover:ring-2 hover:ring-primary/20"><StatTile label="Total products" value={totalProducts} hint={`${liveProducts} live on the store`} /></Link>
       </div>
 
-      {showFinance && (
-        <div className="mt-6 grid gap-6 xl:grid-cols-[2fr_1fr]">
-          <Card title="Revenue by day (AED)">
-            <RevenueChart data={s.series} />
-          </Card>
-          <Card title="Orders by day">
-            <OrdersChart data={s.series} />
-          </Card>
+      {(attention.length > 0 || (setup.length > 0 && can(PERMISSIONS.SETTINGS_WRITE))) && (
+        <div className="mt-5 space-y-3">
+          {attention.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {attention.map((a) => (
+                <Link key={a.href} href={a.href} className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary-soft px-3 py-1.5 text-[13px] font-medium text-primary hover:border-primary">
+                  {a.text} <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+                </Link>
+              ))}
+            </div>
+          )}
+          {setup.length > 0 && can(PERMISSIONS.SETTINGS_WRITE) && (
+            <details className="rounded-xl border border-[#f1d9a6] bg-[#fffaf0] px-4 py-3 text-[13px]">
+              <summary className="flex cursor-pointer list-none items-center gap-2 font-medium text-warning [&::-webkit-details-marker]:hidden">
+                <AlertTriangle className="h-4 w-4" aria-hidden /> Launch checklist · {setup.length} item{setup.length === 1 ? "" : "s"} to finish
+              </summary>
+              <ul className="mt-2 list-disc space-y-1 pl-6 text-[#5a4a1e]">{setup.map((t) => <li key={t}>{t}</li>)}</ul>
+            </details>
+          )}
         </div>
       )}
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[2fr_1fr]">
-        <Card title="Recent orders" actions={<Link href="/admin/orders" className="text-[12px] underline">All orders</Link>}>
-          <Table headers={["Order", "Customer", "Status", "Payment", { label: "Total", className: "text-right" }]} empty={!s.recent.length}>
-            {s.recent.map((o) => (
-              <tr key={o.id}>
-                <td className="px-4 py-2.5">
-                  <Link href={`/admin/orders/${o.id}`} className="font-medium hover:underline">{o.orderNumber}</Link>
-                  <p className="text-[11px] text-muted">{formatDateTime(o.createdAt)}</p>
-                </td>
-                <td className="px-4 py-2.5">{o.fullName}</td>
-                <td className="px-4 py-2.5"><StatusBadge status={o.status} /></td>
-                <td className="px-4 py-2.5 text-[12px]">{o.paymentMethod} · <StatusBadge status={o.paymentStatus} /></td>
-                <td className="px-4 py-2.5 text-right tabular-nums">{formatAED(o.total)}</td>
-              </tr>
-            ))}
-          </Table>
-        </Card>
-        <Card title="Best sellers in period">
-          {s.bestSellers.length ? (
-            <ol className="space-y-3">
-              {s.bestSellers.map((b, i) => (
-                <li key={b.productId} className="flex items-center gap-3 text-[13px]">
-                  <span className="w-4 text-muted">{i + 1}</span>
-                  <div className="relative h-12 w-10 shrink-0 overflow-hidden rounded bg-sand">{b.image && <Image src={b.image} alt="" fill sizes="40px" className="object-cover" />}</div>
-                  <div className="min-w-0 flex-1">
-                    <Link href={`/admin/products/${b.productId}`} className="line-clamp-1 hover:underline">{b.name}</Link>
-                    <p className="text-muted">{b.quantity} sold{showFinance ? ` · ${formatAED(b.revenue)}` : ""}</p>
-                  </div>
-                </li>
+      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <Card className="min-w-0" title="Recent orders" actions={<Link href="/admin/orders" className="text-[13px] font-medium text-primary hover:underline">View all</Link>}>
+          <div className="-m-5 hidden md:block [&>div]:rounded-none [&>div]:border-0 [&>div]:shadow-none">
+            <Table compact headers={["Order", "Customer", "Total", "Status", { label: "", className: "w-10" }]} empty={!recent.length} emptyText="No orders yet.">
+              {recent.map((o) => (
+                <tr key={o.id}>
+                  <td className="px-4 py-3">
+                    <Link href={`/admin/orders/${o.id}`} className="font-medium text-navy hover:text-primary">{o.orderNumber}</Link>
+                    <p className="whitespace-nowrap text-[12px] text-muted">{formatDateTime(o.createdAt)}</p>
+                  </td>
+                  <td className="px-4 py-3">{o.fullName}<p className="text-[12px] text-muted">{PAYMENT_METHOD_LABELS[o.paymentMethod] ?? o.paymentMethod}</p></td>
+                  <td className="whitespace-nowrap px-4 py-3 tabular-nums">{formatAED(o.total)}</td>
+                  <td className="px-4 py-3"><StatusBadge status={o.status} /></td>
+                  <td className="px-4 py-3"><Link href={`/admin/orders/${o.id}`} aria-label={`View order ${o.orderNumber}`} className="text-muted hover:text-primary"><ArrowRight className="h-4 w-4" /></Link></td>
+                </tr>
               ))}
-            </ol>
-          ) : (
-            <p className="text-[13px] text-muted">No sales in this period yet.</p>
-          )}
+            </Table>
+          </div>
+          <div className="md:hidden">
+            <MobileCards empty={!recent.length} emptyText="No orders yet.">
+              {recent.map((o) => (
+                <Link key={o.id} href={`/admin/orders/${o.id}`} className="block">
+                  <MobileCard className="shadow-none">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-medium text-navy">{o.orderNumber}</p>
+                        <p className="truncate text-[13px] text-muted">{o.fullName}</p>
+                      </div>
+                      <StatusBadge status={o.status} />
+                    </div>
+                    <div className="mt-2 flex items-center justify-between text-[13px]">
+                      <span className="text-muted">{formatDateTime(o.createdAt)}</span>
+                      <span className="font-medium tabular-nums">{formatAED(o.total)}</span>
+                    </div>
+                  </MobileCard>
+                </Link>
+              ))}
+            </MobileCards>
+          </div>
         </Card>
+
+        <div className="min-w-0 space-y-6">
+          <Card title="Order status overview">
+            {totalOrders === 0 ? (
+              <p className="text-[13px] text-muted">No orders yet.</p>
+            ) : (
+              <ul className="space-y-2.5">
+                {ORDER_STATUSES.map((s) => (
+                  <li key={s}>
+                    <Link href={`/admin/orders?status=${s}`} className="group block">
+                      <div className="flex items-center justify-between text-[13px]">
+                        <span className="text-navy group-hover:text-primary">{ORDER_STATUS_LABELS[s]}</span>
+                        <span className="tabular-nums text-muted">{count(s)}</span>
+                      </div>
+                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-sand">
+                        <div className={`h-full rounded-full ${BAR[s] ?? "bg-primary"}`} style={{ width: `${(count(s) / maxCount) * 100}%` }} />
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
+          <Card title="Recent activity">
+            {activity.length === 0 ? (
+              <p className="text-[13px] text-muted">No activity yet.</p>
+            ) : (
+              <ol className="space-y-3.5">
+                {activity.map((a) => (
+                  <li key={a.id} className="flex gap-3 text-[13px]">
+                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden />
+                    <div className="min-w-0">
+                      <p>
+                        <Link href={`/admin/orders/${a.order.id}`} className="font-medium text-navy hover:text-primary">{a.order.orderNumber}</Link>
+                        <span className="text-muted"> — </span>
+                        {a.status === "PENDING" ? "New order placed" : `Marked ${ORDER_STATUS_LABELS[a.status as OrderStatusValue]?.toLowerCase() ?? a.status}`}
+                      </p>
+                      {a.note && <p className="truncate text-[12px] text-muted">{a.note}</p>}
+                      <p className="text-[12px] text-muted">{a.order.fullName} · {formatDateTime(a.createdAt)}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Card>
+        </div>
       </div>
     </div>
   );

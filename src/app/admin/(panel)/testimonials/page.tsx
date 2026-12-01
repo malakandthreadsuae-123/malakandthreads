@@ -8,6 +8,7 @@ import { FEEDBACK_TYPE_LABEL, feedbackDisplayName, feedbackImages } from "@/lib/
 import { getFeedbackStats } from "@/lib/services/feedback";
 import { formatDateTime } from "@/lib/utils";
 import { AdminPagination, adminBtn, adminBtnOutline, adminInput, Card, NoAccess, PageHeader, StatTile } from "@/components/admin/ui";
+import { FeedbackTabs } from "@/components/admin/feedback-tabs";
 import { ActionButton, DeleteButton } from "@/components/admin/forms";
 import { Stars } from "@/components/ui/primitives";
 
@@ -25,8 +26,8 @@ const TABS = {
 type TabKey = keyof typeof TABS;
 
 const bulk = "/api/admin/testimonials/bulk";
-const smallBtn = "inline-flex items-center gap-1.5 rounded border border-line bg-white px-3 py-1.5 text-[12.5px] font-medium hover:border-charcoal disabled:opacity-50";
-const goodBtn = "inline-flex items-center gap-1.5 rounded bg-charcoal px-3 py-1.5 text-[12.5px] font-medium text-ivory hover:bg-gold hover:text-charcoal disabled:opacity-50";
+const smallBtn = "inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-[12.5px] font-medium hover:border-primary hover:text-primary disabled:opacity-50";
+const goodBtn = "inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-[12.5px] font-medium text-white hover:bg-primary-dark disabled:opacity-50";
 
 export default async function FeedbackAdminPage({ searchParams }: { searchParams: SP }) {
   const admin = await pageAdmin(PERMISSIONS.HOMEPAGE_WRITE);
@@ -52,19 +53,20 @@ export default async function FeedbackAdminPage({ searchParams }: { searchParams
   return (
     <div>
       <PageHeader
-        title="Customer feedback"
-        description="Reviews customers write on the website (with their photos) go live on the homepage instantly — unpublish or delete any review you don't want. Upload WhatsApp screenshots or type in genuine feedback yourself; everything published appears in the Customer Feedback section."
+        title="Reviews & Feedback"
+        description="Website reviews go live instantly — unpublish or delete any you don't want. Add WhatsApp screenshots or genuine feedback yourself."
         actions={
-          <div className="flex flex-wrap gap-2">
+          <>
             <Link href="/admin/testimonials/new?type=WHATSAPP_SCREENSHOT" className={adminBtn}>
               <ImagePlus className="h-4 w-4" aria-hidden /> Upload WhatsApp screenshot
             </Link>
             <Link href="/admin/testimonials/new?type=ADMIN_REVIEW" className={adminBtnOutline}>
               <PenLine className="h-4 w-4" aria-hidden /> Add review
             </Link>
-          </div>
+          </>
         }
       />
+      <FeedbackTabs active="feedback" permissions={admin.permissions} pendingFeedback={count.pending} />
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile label="Waiting for approval" value={count.pending} tone={count.pending ? "warning" : undefined} hint={count.pending ? "Open the Pending tab" : "All caught up"} />
@@ -76,15 +78,15 @@ export default async function FeedbackAdminPage({ searchParams }: { searchParams
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <nav className="flex flex-wrap gap-2 text-[13px]" aria-label="Filter feedback">
           {(Object.keys(TABS) as TabKey[]).map((t) => (
-            <Link key={t} href={href(t)} className={`rounded border px-3 py-1.5 ${tab === t ? "border-charcoal bg-charcoal text-ivory" : "border-line bg-white hover:border-charcoal"}`} aria-current={tab === t ? "page" : undefined}>
-              {TABS[t].label} <span className={tab === t ? "text-gold" : "text-muted"}>({count[t]})</span>
+            <Link key={t} href={href(t)} className={`whitespace-nowrap rounded-full border px-3.5 py-1.5 font-medium transition ${tab === t ? "border-primary bg-primary text-white" : "border-line bg-white text-navy hover:border-primary hover:text-primary"}`} aria-current={tab === t ? "page" : undefined}>
+              {TABS[t].label} <span className={tab === t ? "text-white/80" : "text-muted"}>{count[t]}</span>
             </Link>
           ))}
         </nav>
-        <form className="flex gap-2" action="/admin/testimonials">
+        <form className="flex w-full gap-2 sm:w-auto" action="/admin/testimonials">
           {tab !== "all" && <input type="hidden" name="tab" value={tab} />}
           <label htmlFor="fb-q" className="sr-only">Search feedback</label>
-          <input id="fb-q" name="q" defaultValue={q} placeholder="Search name, text, email…" className={`${adminInput} w-56`} />
+          <input id="fb-q" name="q" defaultValue={q} placeholder="Search name, text, email…" className={`${adminInput} w-full sm:w-60`} />
           <button className={adminBtnOutline} aria-label="Search">
             <Search className="h-4 w-4" aria-hidden />
           </button>
@@ -99,7 +101,7 @@ export default async function FeedbackAdminPage({ searchParams }: { searchParams
       )}
 
       <div className="space-y-3">
-        {!rows.length && <p className="rounded border border-dashed border-line bg-white px-4 py-10 text-center text-muted">{q ? `No feedback matches “${q}”.` : `Nothing in “${TABS[tab].label}” yet.`}</p>}
+        {!rows.length && <p className="rounded-xl border border-dashed border-line bg-white px-4 py-10 text-center text-muted">{q ? `No feedback matches “${q}”.` : `Nothing in “${TABS[tab].label}” yet.`}</p>}
         {rows.map((t) => {
           const images = feedbackImages(t.images);
           const live = t.status === "APPROVED" && t.isActive;

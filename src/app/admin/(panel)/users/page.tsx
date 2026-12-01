@@ -24,7 +24,7 @@ export default async function UsersPage() {
             <td className="px-4 py-3"><Link href={`/admin/users/${u.id}`} className="font-medium hover:underline">{u.name}</Link><p className="text-[12px] text-muted">{u.email}{u.mustChangePassword ? " · must change password" : ""}</p></td>
             <td className="px-4 py-3">{u.role.name}</td>
             <td className="px-4 py-3 text-[12px]">{u.lastLoginAt ? formatDateTime(u.lastLoginAt) : "Never"}</td>
-            <td className="px-4 py-3"><StatusBadge status={u.isActive ? "ACTIVE" : "INACTIVE"} /></td>
+            <td className="px-4 py-3"><StatusBadge status={u.isActive ? "ACTIVE" : "INACTIVE"} label={u.isActive ? "Active" : "Disabled"} /></td>
           </tr>
         ))}
       </Table>

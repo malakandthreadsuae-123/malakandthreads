@@ -68,7 +68,18 @@ export function SettingsForm({ initial, integrations, rates }: { initial: SiteSe
 
   return (
     <form onSubmit={save} className="space-y-6" noValidate>
-      <Card title="Integrations status">
+        <nav aria-label="Settings sections" className="sticky top-14 z-20 -mx-1 flex gap-1.5 overflow-x-auto bg-[#f6f7fb]/95 px-1 py-2 text-[13px] backdrop-blur lg:top-0">
+          <a href="#integrations" className="whitespace-nowrap rounded-full border border-line bg-white px-3 py-1.5 font-medium text-navy transition hover:border-primary hover:text-primary">Integrations</a>
+          <a href="#brand" className="whitespace-nowrap rounded-full border border-line bg-white px-3 py-1.5 font-medium text-navy transition hover:border-primary hover:text-primary">Brand & contact</a>
+          <a href="#whatsapp" className="whitespace-nowrap rounded-full border border-line bg-white px-3 py-1.5 font-medium text-navy transition hover:border-primary hover:text-primary">WhatsApp</a>
+          <a href="#announcement" className="whitespace-nowrap rounded-full border border-line bg-white px-3 py-1.5 font-medium text-navy transition hover:border-primary hover:text-primary">Announcement</a>
+          <a href="#payment" className="whitespace-nowrap rounded-full border border-line bg-white px-3 py-1.5 font-medium text-navy transition hover:border-primary hover:text-primary">Tax & payment</a>
+          <a href="#delivery" className="whitespace-nowrap rounded-full border border-line bg-white px-3 py-1.5 font-medium text-navy transition hover:border-primary hover:text-primary">Delivery</a>
+          <a href="#seo" className="whitespace-nowrap rounded-full border border-line bg-white px-3 py-1.5 font-medium text-navy transition hover:border-primary hover:text-primary">SEO</a>
+          <a href="#analytics" className="whitespace-nowrap rounded-full border border-line bg-white px-3 py-1.5 font-medium text-navy transition hover:border-primary hover:text-primary">Analytics</a>
+          <a href="#social" className="whitespace-nowrap rounded-full border border-line bg-white px-3 py-1.5 font-medium text-navy transition hover:border-primary hover:text-primary">Social</a>
+        </nav>
+      <Card id="integrations" title="Integrations status">
         <ul className="space-y-1.5">
           {status(integrations.email, "Email (SMTP)")}
           {status(integrations.stripe, "Stripe secret key")}
@@ -76,7 +87,7 @@ export function SettingsForm({ initial, integrations, rates }: { initial: SiteSe
         </ul>
         <p className="mt-2 text-[12px] text-muted">Secrets are set as environment variables on the server (never in this dashboard). See ENVIRONMENT_SETUP.md.</p>
       </Card>
-      <Card title="Brand & contact">
+      <Card id="brand" title="Brand & contact">
         <div className="grid gap-4 sm:grid-cols-2">
           {text("brandName", "Brand name")}
           {text("tagline", "Tagline")}
@@ -88,20 +99,20 @@ export function SettingsForm({ initial, integrations, rates }: { initial: SiteSe
           <div><label className={L} htmlFor="s-logo">Logo</label><MediaField id="s-logo" value={s.logoUrl} onChange={(v) => set("logoUrl", v)} /></div>
         </div>
       </Card>
-      <Card title="WhatsApp">
+      <Card id="whatsapp" title="WhatsApp">
         <div className="grid gap-4 sm:grid-cols-2">
           {text("whatsappNumber", "WhatsApp number", "International format, digits only, e.g. 971559912484")}
           {text("whatsappChannelUrl", "WhatsApp Channel URL", "Paste the official https://whatsapp.com/channel/… link when available. Leave empty to hide.")}
           <div className="sm:col-span-2">{text("whatsappWelcomeMessage", "Default pre-filled message")}</div>
         </div>
       </Card>
-      <Card title="Announcement bar">
+      <Card id="announcement" title="Announcement bar">
         <div className="grid gap-4">
           {check("announcementEnabled", "Show announcement bar")}
           {text("announcement", "Announcement text")}
         </div>
       </Card>
-      <Card title="Tax, payment & cash on delivery">
+      <Card id="payment" title="Tax, payment & cash on delivery">
         <div className="grid gap-4 sm:grid-cols-3">
           <div><label className={L} htmlFor="s-vat">VAT rate (%)</label><input id="s-vat" type="number" step="0.01" className={adminInput} value={s.vatRatePercent} onChange={(e) => set("vatRatePercent", Number(e.target.value))} /></div>
           <div className="self-end">{check("vatInclusive", "Prices include VAT")}</div>
@@ -113,7 +124,7 @@ export function SettingsForm({ initial, integrations, rates }: { initial: SiteSe
           <div><label className={L} htmlFor="s-ret">Returns window (days)</label><input id="s-ret" type="number" className={adminInput} value={s.returnsWindowDays} onChange={(e) => set("returnsWindowDays", Number(e.target.value))} /></div>
         </div>
       </Card>
-      <Card title="Delivery (shipping)">
+      <Card id="delivery" title="Delivery (shipping)">
         <div className="mb-4 grid gap-4 sm:grid-cols-2">
           <div><label className={L} htmlFor="s-ship">Default delivery fee (AED)</label><input id="s-ship" type="number" step="0.01" className={adminInput} value={money.defaultShippingFee} onChange={(e) => setMoney({ ...money, defaultShippingFee: e.target.value })} /></div>
           <div><label className={L} htmlFor="s-free">Free delivery over (AED, 0 = off)</label><input id="s-free" type="number" step="0.01" className={adminInput} value={money.freeShippingThreshold} onChange={(e) => setMoney({ ...money, freeShippingThreshold: e.target.value })} /></div>
@@ -135,7 +146,7 @@ export function SettingsForm({ initial, integrations, rates }: { initial: SiteSe
           </table>
         </div>
       </Card>
-      <Card title="SEO defaults">
+      <Card id="seo" title="SEO defaults">
         <div className="grid gap-4">
           {nested("seo", "defaultTitle", "Homepage title")}
           {nested("seo", "titleTemplate", "Title template", "%s is replaced by the page title")}
@@ -144,7 +155,7 @@ export function SettingsForm({ initial, integrations, rates }: { initial: SiteSe
           <div><label className={L} htmlFor="s-og">Default social sharing image (1200×630)</label><MediaField id="s-og" value={s.seo.ogImage} onChange={(v) => setS((x) => ({ ...x, seo: { ...x.seo, ogImage: v } }))} /></div>
         </div>
       </Card>
-      <Card title="Analytics & verification">
+      <Card id="analytics" title="Analytics & verification">
         <div className="grid gap-4 sm:grid-cols-2">
           {nested("analytics", "ga4Id", "Google Analytics 4 ID", "G-XXXXXXX (loaded only after cookie consent)")}
           {nested("analytics", "gtmId", "Google Tag Manager ID", "GTM-XXXXXX (takes priority over GA4 if both set)")}
@@ -154,7 +165,7 @@ export function SettingsForm({ initial, integrations, rates }: { initial: SiteSe
           {nested("analytics", "metaPixelId", "Meta Pixel ID (reserved, not loaded yet)")}
         </div>
       </Card>
-      <Card title="Social profiles">
+      <Card id="social" title="Social profiles">
         <div className="grid gap-4 sm:grid-cols-2">
           {nested("social", "instagram", "Instagram URL")}
           {nested("social", "facebook", "Facebook URL")}
@@ -163,7 +174,7 @@ export function SettingsForm({ initial, integrations, rates }: { initial: SiteSe
           {nested("social", "pinterest", "Pinterest URL")}
         </div>
       </Card>
-      <div className="sticky bottom-0 flex items-center gap-3 border-t border-line bg-[#f6f4f0]/95 py-4 backdrop-blur">
+      <div className="sticky bottom-0 flex items-center gap-3 border-t border-line bg-[#f6f7fb]/95 py-4 backdrop-blur">
         <button type="submit" disabled={busy} className={adminBtn}>{busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} Save settings</button>
         {msg && <span role="status" className={`text-[13px] ${msg.ok ? "text-success" : "text-danger"}`}>{msg.text}</span>}
       </div>

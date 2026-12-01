@@ -52,7 +52,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
               <div><dt className="inline text-muted">Email verified: </dt><dd className="inline">{u.emailVerifiedAt ? "Yes" : "No"}</dd></div>
               <div><dt className="inline text-muted">Marketing: </dt><dd className="inline">{u.marketingOptIn ? "Opted in" : "No"}</dd></div>
               <div><dt className="inline text-muted">Last login: </dt><dd className="inline">{u.lastLoginAt ? formatDateTime(u.lastLoginAt) : "—"}</dd></div>
-              <div><dt className="inline text-muted">Status: </dt><dd className="inline"><StatusBadge status={u.isActive ? "ACTIVE" : "INACTIVE"} /></dd></div>
+              <div><dt className="inline text-muted">Status: </dt><dd className="inline"><StatusBadge status={u.isActive ? "ACTIVE" : "INACTIVE"} label={u.isActive ? "Active" : "Disabled"} /></dd></div>
             </dl>
           </Card>
           <Card title="Addresses">

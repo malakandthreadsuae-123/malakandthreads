@@ -15,7 +15,7 @@ export default async function SettingsPage() {
   const [settings, rates] = await Promise.all([getSettings(), prisma.shippingRate.findMany()]);
   return (
     <div>
-      <PageHeader title="Website settings" />
+      <PageHeader title="Settings" description="Store details, delivery, payments, SEO and integrations. Passwords and API keys are never stored here." />
       <SettingsForm initial={settings} integrations={{ email: emailConfigured(), stripe: stripeConfigured(), stripeWebhook: Boolean(process.env.STRIPE_WEBHOOK_SECRET) }} rates={rates} />
     </div>
   );

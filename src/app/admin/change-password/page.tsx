@@ -8,7 +8,7 @@ export default async function ChangePasswordPage() {
   const admin = await getAdmin();
   if (!admin) redirect("/admin/login");
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#f6f4f0] px-4">
+    <main className="flex min-h-screen items-center justify-center bg-[#f6f7fb] px-4">
       <ChangePasswordForm forced={admin.mustChangePassword} />
     </main>
   );

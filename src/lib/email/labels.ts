@@ -35,7 +35,7 @@ export const emailTypeLabel = (template: string) => EMAIL_TYPES[template]?.label
 export const emailAudience = (template: string): EmailAudience | null => EMAIL_TYPES[template]?.audience ?? null;
 export const templatesFor = (a: EmailAudience) => Object.entries(EMAIL_TYPES).filter(([, v]) => v.audience === a).map(([k]) => k);
 
-export const EMAIL_STATUS_LABELS: Record<string, string> = { SENT: "Sent", PENDING: "Sending", FAILED: "Failed", LOGGED: "Not sent — SMTP not configured", INVALID: "Invalid address" };
+export const EMAIL_STATUS_LABELS: Record<string, string> = { SENT: "Sent", PENDING: "Sending", FAILED: "Failed", LOGGED: "Not sent (SMTP off)", INVALID: "Invalid address" };
 export const EMAIL_STATUS_TONE: Record<string, string> = {
   SENT: "bg-[#e7f5ec] text-[#1d6b3a]",
   PENDING: "bg-[#fff4e0] text-[#8a5a00]",

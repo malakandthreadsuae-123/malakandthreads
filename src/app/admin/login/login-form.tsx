@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+import Image from "next/image";
 import { Lock } from "lucide-react";
 import { api } from "@/lib/client-api";
 import { PasswordInput } from "@/components/store/auth-forms";
 import { safeRedirectPath } from "@/lib/utils";
+import { adminBtn, adminInput } from "@/components/admin/ui";
 
 export function AdminLoginForm() {
   const params = useSearchParams();
@@ -17,12 +19,12 @@ export function AdminLoginForm() {
   const [busy, setBusy] = useState(false);
   return (
     <div className="w-full max-w-sm">
-      <div className="mb-8 text-center text-ivory">
-        <p className="font-serif text-3xl tracking-[0.3em]">MALAKAND</p>
-        <p className="mt-1 text-[10px] tracking-[0.6em] text-gold">THREADS · ADMIN</p>
+      <div className="mb-7 flex flex-col items-center">
+        <Image src="/brand/logo-black.webp" alt="MALAKAND THREADS" width={180} height={41} className="h-auto w-[180px]" priority />
+        <p className="mt-2 text-[11px] font-semibold uppercase tracking-[0.24em] text-primary">Admin</p>
       </div>
       <form
-        className="space-y-5 rounded-md bg-white p-7 shadow-2xl"
+        className="space-y-5 rounded-xl border border-line bg-white p-7 shadow-[0_8px_30px_-12px_rgba(5,10,36,0.18)]"
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);
@@ -36,8 +38,8 @@ export function AdminLoginForm() {
           }
         }}
       >
-        <h1 className="flex items-center gap-2 font-serif text-2xl">
-          <Lock className="h-5 w-5 text-gold-dark" aria-hidden /> Staff sign in
+        <h1 className="flex items-center gap-2 text-xl font-semibold">
+          <Lock className="h-5 w-5 text-primary" aria-hidden /> Staff sign in
         </h1>
         {error && (
           <p role="alert" className="rounded border border-danger/30 bg-danger/5 px-3 py-2 text-[13px] text-danger">
@@ -45,18 +47,18 @@ export function AdminLoginForm() {
           </p>
         )}
         <div>
-          <label htmlFor="a-email" className="label">Email</label>
-          <input id="a-email" type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className="input" />
+          <label htmlFor="a-email" className="mb-1.5 block text-[13px] font-medium">Email</label>
+          <input id="a-email" type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className={adminInput} />
         </div>
         <PasswordInput id="a-pw" value={password} onChange={setPassword} autoComplete="current-password" />
-        <button type="submit" disabled={busy} className="btn-primary w-full">
+        <button type="submit" disabled={busy} className={`${adminBtn} w-full`}>
           {busy ? "Signing in…" : "Sign in"}
         </button>
         <p className="text-center text-[13px]">
-          <Link href="/admin/forgot-password" className="underline">Forgot password?</Link>
+          <Link href="/admin/forgot-password" className="font-medium text-primary hover:underline">Forgot password?</Link>
         </p>
       </form>
-      <p className="mt-6 text-center text-[12px] text-ivory/50">Access is restricted to authorised MALAKAND THREADS staff. All actions are logged.</p>
+      <p className="mt-6 text-center text-[12px] text-muted">Access is restricted to authorised MALAKAND THREADS staff. All actions are logged.</p>
     </div>
   );
 }
