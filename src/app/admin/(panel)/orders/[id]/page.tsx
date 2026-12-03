@@ -186,6 +186,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
               config={cfg.ok ? { ok: true, env: cfg.config.env } : { ok: false, reason: cfg.reason }}
               eligible={courierEligible}
               canWrite={canWrite}
+              canDiscardTest={admin.role.key === "super_admin"}
               shipment={panelShipment}
               defaults={defaults}
             />

@@ -19,6 +19,11 @@ import * as adminOrderRoute from "@/app/api/admin/orders/[id]/route";
 import * as courierBookRoute from "@/app/api/admin/orders/[id]/courier/route";
 import * as courierTrackRoute from "@/app/api/admin/orders/[id]/courier/track/route";
 import * as confirmRoute from "@/app/api/admin/orders/[id]/confirm/route";
+import * as discardRoute from "@/app/api/admin/orders/[id]/courier/discard-test/route";
+import * as publicOrderRoute from "@/app/api/orders/[number]/route";
+import { loadOrderEmailData } from "@/lib/services/orders";
+import { orderStatusEmail } from "@/lib/email/templates";
+import { courierStats } from "@/lib/services/courier";
 
 const BASE = "https://century.invalid/api";
 const actor = { id: null, name: "Test admin" };
@@ -511,5 +516,178 @@ describe("Confirm order never books; Century is booked only after Packing Comple
     await confirm(o.id);
     expect(await prisma.shipment.findUniqueOrThrow({ where: { orderId: other.id } })).toEqual(before);
     expect(adds()).toBe(0);
+  });
+});
+
+describe("UAT test shipments: customer protection, environment separation and discard", () => {
+  const ctx = { params: Promise.resolve({}) } as never;
+  const idCtx = (id: string) => ({ params: Promise.resolve({ id }) }) as never;
+  async function loginAs(role: string) {
+    const a = await makeUser(role, "Password123x");
+    expect((await adminLoginRoute.POST(jsonRequest("/api/admin/auth/login", "POST", { email: a.email, password: "Password123x" }), ctx)).status).toBe(200);
+  }
+  const goLive = () => {
+    vi.stubEnv("CENTURY_API_ENV", "live");
+    vi.stubEnv("CENTURY_LIVE_CONFIRMED", "true");
+    vi.stubEnv("CENTURY_LIVE_USERNAME", "mock-live-user");
+    vi.stubEnv("CENTURY_LIVE_PASSWORD", "mock-live-pass");
+  };
+  /** An order with an existing Century booking in the given environment (created directly; no Century call). */
+  async function bookedIn(env: "uat" | "live" | null, over: Record<string, unknown> = {}) {
+    const o = await confirmedOrder();
+    const num = String(++nextConsignment);
+    await prisma.shipment.create({
+      data: { orderId: o.id, provider: "CENTURY", providerEnv: env, bookingStatus: "BOOKED", consignmentNumber: num, courier: "Century Express", trackingNumber: num, bookedAt: new Date(), bookingAttempts: 1, courierStatus: "Booking", ...over },
+    });
+    return { o, num };
+  }
+  const publicOrder = async (o: { orderNumber: string }) => {
+    const row = await prisma.order.findUniqueOrThrow({ where: { orderNumber: o.orderNumber } });
+    const r = await publicOrderRoute.GET(jsonRequest(`/api/orders/${o.orderNumber}?t=${row.accessToken}`), { params: Promise.resolve({ number: o.orderNumber }) } as never);
+    return (await r.json()) as { data: { shipment: { trackingNumber: string | null; courier: string | null; courierTracking: unknown } | null } };
+  };
+  beforeEach(() => {
+    resetCookies();
+    for (const k of ["admin-login", "courier-discard"]) resetRateLimit(`${k}:unknown`);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("while the store runs in UAT (local testing) the UAT consignment still shows; in LIVE or unconfigured it is hidden everywhere customers look", async () => {
+    const { o, num } = await bookedIn("uat");
+    const sh = () => prisma.shipment.findUniqueOrThrow({ where: { orderId: o.id } });
+    // UAT store: visible (existing behaviour)
+    expect(publicCourierInfo(await sh())).toMatchObject({ consignmentNumber: num });
+    expect((await publicOrder(o)).data.shipment?.courierTracking).toMatchObject({ consignmentNumber: num });
+    for (const mode of ["live", "unconfigured"] as const) {
+      if (mode === "live") goLive();
+      else vi.stubEnv("CENTURY_API_ENV", "");
+      // order page / public API
+      expect(publicCourierInfo(await sh())).toBeNull();
+      const api = await publicOrder(o);
+      expect(api.data.shipment).toMatchObject({ courierTracking: null, trackingNumber: null, courier: null });
+      expect(JSON.stringify(api)).not.toContain(num);
+      // shipped / out-for-delivery emails
+      const data = (await loadOrderEmailData(o.id))!;
+      expect(data.shipment).toMatchObject({ courier: null, trackingNumber: null, trackingUrl: null });
+      for (const st of ["SHIPPED", "OUT_FOR_DELIVERY"] as const) expect(orderStatusEmail(data, st).html).not.toContain(num);
+      vi.unstubAllEnvs();
+    }
+    // back in UAT the number is shown again (nothing was altered)
+    expect(publicCourierInfo(await sh())).toMatchObject({ consignmentNumber: num });
+  });
+
+  it("a LIVE consignment is shown to customers in LIVE mode, including in the shipped email", async () => {
+    goLive();
+    const { o, num } = await bookedIn("live");
+    expect(publicCourierInfo(await prisma.shipment.findUniqueOrThrow({ where: { orderId: o.id } }))).toMatchObject({ consignmentNumber: num });
+    expect((await publicOrder(o)).data.shipment).toMatchObject({ trackingNumber: num, courier: "Century Express" });
+    const data = (await loadOrderEmailData(o.id))!;
+    expect(orderStatusEmail(data, "SHIPPED").html).toContain(num);
+  });
+
+  it("LIVE statistics never include UAT test bookings (and vice versa)", async () => {
+    const before = { live: await courierStats("live"), uat: await courierStats("uat") };
+    await bookedIn("uat");
+    await bookedIn("uat");
+    await bookedIn("live");
+    const after = { live: await courierStats("live"), uat: await courierStats("uat") };
+    expect(after.live.total - before.live.total).toBe(1);
+    expect(after.live.booked - before.live.booked).toBe(1);
+    expect(after.uat.total - before.uat.total).toBe(2);
+    expect(after.uat.booked - before.uat.booked).toBe(2);
+  });
+
+  it("discarding a UAT test booking: needs login, permission and confirmation, keeps the record, audits, and allows booking again", async () => {
+    const { o, num } = await bookedIn("uat", { bookingPayload: { BookingRefNo: "x" } });
+    const call = (body: unknown = { confirm: true }) => discardRoute.POST(jsonRequest(`/api/admin/orders/${o.id}/courier/discard-test`, "POST", body), idCtx(o.id));
+    expect((await call()).status).toBe(401);
+    // Super Admin only: every other role is refused on the server, even with order-edit permission
+    for (const role of ["order_manager", "manager", "product_manager"]) {
+      resetCookies();
+      resetRateLimit("admin-login:unknown");
+      await loginAs(role);
+      const denied = await call();
+      expect(denied.status).toBe(403);
+      expect(((await denied.json()) as { error: { code: string } }).error.code).toBe("FORBIDDEN");
+      expect((await prisma.shipment.findUniqueOrThrow({ where: { orderId: o.id } })).consignmentNumber).toBe(num); // untouched
+    }
+    expect(await prisma.adminAuditLog.count({ where: { action: "order.courier_discard_uat", entityId: o.id } })).toBe(0);
+    resetCookies();
+    resetRateLimit("admin-login:unknown");
+    await loginAs("super_admin");
+    expect((await call({})).status).toBe(422); // confirmation is required
+    expect((await prisma.shipment.findUniqueOrThrow({ where: { orderId: o.id } })).consignmentNumber).toBe(num);
+
+    const r = await call();
+    expect(r.status).toBe(200);
+    // the shipment row is preserved; only the booking fields are cleared
+    const sh = await prisma.shipment.findUniqueOrThrow({ where: { orderId: o.id } });
+    expect(sh).toMatchObject({ provider: null, providerEnv: null, bookingStatus: null, consignmentNumber: null, trackingNumber: null, courier: null, bookingAttempts: 0 });
+    // history preserved in the audit log and the order notes
+    const log = await prisma.adminAuditLog.findFirstOrThrow({ where: { action: "order.courier_discard_uat", entityId: o.id } });
+    expect(log.details).toMatchObject({ consignmentNumber: num, providerEnv: "uat", bookingStatus: "BOOKED", orderNumber: o.orderNumber });
+    expect((await prisma.orderNote.findFirstOrThrow({ where: { orderId: o.id } })).note).toContain(num);
+    // a second discard has nothing left to discard
+    expect((await call()).status).toBe(409);
+    // the order can be booked again (mocked Century)
+    fakeCentury();
+    await expect(bookCenturyShipment(o.id, input, actor)).resolves.toMatchObject({ bookingStatus: "BOOKED", providerEnv: "uat" });
+  });
+
+  it("if the audit record cannot be written, nothing is cleared (one transaction: snapshot first, then clear)", async () => {
+    await loginAs("super_admin");
+    const { o, num } = await bookedIn("uat", { bookingPayload: { BookingRefNo: "keep-me" } });
+    const real = prisma.$transaction.bind(prisma);
+    const spy = vi.spyOn(prisma, "$transaction").mockImplementation(((fn: (tx: unknown) => unknown, opts?: unknown) =>
+      (real as (f: unknown, o?: unknown) => unknown)((tx: Record<string, unknown>) => fn(new Proxy(tx, { get: (t, k) => (k === "adminAuditLog" ? { create: () => Promise.reject(new Error("audit store down")) } : t[k as string]) })), opts)) as never);
+    try {
+      const r = await discardRoute.POST(jsonRequest(`/api/admin/orders/${o.id}/courier/discard-test`, "POST", { confirm: true }), idCtx(o.id));
+      expect(r.status).toBe(500);
+    } finally {
+      spy.mockRestore();
+    }
+    // the shipment is exactly as before, and there is no note or audit entry for a discard that never happened
+    expect(await prisma.shipment.findUniqueOrThrow({ where: { orderId: o.id } })).toMatchObject({ provider: "CENTURY", providerEnv: "uat", bookingStatus: "BOOKED", consignmentNumber: num, trackingNumber: num, bookingPayload: { BookingRefNo: "keep-me" } });
+    expect(await prisma.orderNote.count({ where: { orderId: o.id } })).toBe(0);
+    expect(await prisma.adminAuditLog.count({ where: { action: "order.courier_discard_uat", entityId: o.id } })).toBe(0);
+    // and it works normally once the audit store is back
+    expect((await discardRoute.POST(jsonRequest(`/api/admin/orders/${o.id}/courier/discard-test`, "POST", { confirm: true }), idCtx(o.id))).status).toBe(200);
+  });
+
+  it("the audit snapshot is complete (payload, tracking data, timestamps, error) and is stored before the booking is cleared", async () => {
+    await loginAs("super_admin");
+    const { o, num } = await bookedIn("uat", { bookingPayload: { BookingRefNo: "ref-1", Weight: 2 }, trackingData: { status: "Booking", events: [{ status: "Booking" }] }, courierStatusRemark: "remark", lastError: "old tracking error" });
+    expect((await discardRoute.POST(jsonRequest(`/api/admin/orders/${o.id}/courier/discard-test`, "POST", { confirm: true }), idCtx(o.id))).status).toBe(200);
+    const log = await prisma.adminAuditLog.findFirstOrThrow({ where: { action: "order.courier_discard_uat", entityId: o.id } });
+    expect(log.userId).not.toBeNull();
+    expect(log.details).toMatchObject({
+      consignmentNumber: num,
+      trackingNumber: num,
+      courier: "Century Express",
+      providerEnv: "uat",
+      bookingStatus: "BOOKED",
+      bookingAttempts: 1,
+      courierStatusRemark: "remark",
+      lastError: "old tracking error",
+      bookingPayload: { BookingRefNo: "ref-1", Weight: 2 },
+      trackingData: { status: "Booking", events: [{ status: "Booking" }] },
+    });
+    expect((log.details as { bookedAt: string }).bookedAt).toBeTruthy();
+  });
+
+  it("LIVE shipments (and untagged ones) can never be discarded", async () => {
+    await loginAs("super_admin");
+    for (const env of ["live", null] as const) {
+      const { o, num } = await bookedIn(env);
+      goLive(); // even when the store is in LIVE mode
+      const r = await discardRoute.POST(jsonRequest(`/api/admin/orders/${o.id}/courier/discard-test`, "POST", { confirm: true }), idCtx(o.id));
+      expect(r.status).toBe(409);
+      expect(((await r.json()) as { error: { code: string } }).error.code).toBe("NOT_UAT");
+      expect(await prisma.shipment.findUniqueOrThrow({ where: { orderId: o.id } })).toMatchObject({ provider: "CENTURY", bookingStatus: "BOOKED", consignmentNumber: num });
+      expect(await prisma.adminAuditLog.count({ where: { action: "order.courier_discard_uat", entityId: o.id } })).toBe(0);
+      vi.unstubAllEnvs();
+    }
   });
 });

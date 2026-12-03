@@ -37,6 +37,8 @@ type Props = {
   config: { ok: true; env: string } | { ok: false; reason: string };
   eligible: { ok: boolean; reason?: string };
   canWrite: boolean;
+  /** Super Admin only: may discard a UAT test booking. */
+  canDiscardTest: boolean;
   shipment: CenturyPanelShipment | null;
   defaults: { weightKg: number | null; city: string; specialInstruction: string; codDue: number | null };
 };
@@ -53,7 +55,7 @@ const BOOKING_STATE: Record<string, { label: string; cls: string }> = {
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-AE", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dubai" }) : "—");
 const label = "mb-1 block text-[12px] font-medium";
 
-export function CenturyShipmentPanel({ orderId, config, eligible, canWrite, shipment, defaults }: Props) {
+export function CenturyShipmentPanel({ orderId, config, eligible, canWrite, canDiscardTest, shipment, defaults }: Props) {
   const router = useRouter();
   const s = shipment;
   const booked = s?.bookingStatus === "BOOKED" && s.consignmentNumber;
@@ -64,12 +66,12 @@ export function CenturyShipmentPanel({ orderId, config, eligible, canWrite, ship
   const [city, setCity] = useState(defaults.city);
   const [instr, setInstr] = useState(defaults.specialInstruction);
   const [link, setLink] = useState("");
-  const [busy, setBusy] = useState<null | "book" | "track" | "link">(null);
+  const [busy, setBusy] = useState<null | "book" | "track" | "link" | "discard">(null);
   const [msg, setMsg] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [copied, setCopied] = useState(false);
 
-  const run = async (kind: "book" | "track" | "link", fn: () => Promise<string>) => {
+  const run = async (kind: "book" | "track" | "link" | "discard", fn: () => Promise<string>) => {
     setBusy(kind);
     setMsg(null);
     setFieldErrors({});
@@ -291,6 +293,27 @@ export function CenturyShipmentPanel({ orderId, config, eligible, canWrite, ship
             </div>
           )}
         </>
+      )}
+
+      {canDiscardTest && s?.providerEnv === "uat" && s.bookingStatus && s.bookingStatus !== "REQUESTING" && (
+        <div className="rounded border border-warning/40 bg-[#fff9ec] p-3 text-[13px]">
+          <p className="font-medium">This is a UAT test booking</p>
+          <p className="mt-1 text-[12.5px]">It is not a real shipment. Discarding clears the test booking from this order so it can be booked again (for example in LIVE). The record is kept in the audit log and the order notes. LIVE shipments can never be discarded.</p>
+          <button
+            type="button"
+            disabled={busy !== null}
+            className={`${adminBtnOutline} mt-2`}
+            onClick={() => {
+              if (!confirm("Discard this UAT TEST booking? It is not a real shipment. The order can then be booked again. This is recorded in the audit log.")) return;
+              void run("discard", async () => {
+                await api(`/api/admin/orders/${orderId}/courier/discard-test`, { method: "POST", body: { confirm: true } });
+                return "UAT test booking discarded. The order can be booked again.";
+              });
+            }}
+          >
+            {busy === "discard" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} Discard UAT test booking
+          </button>
+        </div>
       )}
 
       {s?.payload && (

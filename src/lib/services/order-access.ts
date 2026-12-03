@@ -23,6 +23,7 @@ export async function getAccessibleOrder(orderNumber: string, token?: string | n
           shippedAt: true,
           deliveredAt: true,
           provider: true,
+          providerEnv: true,
           bookingStatus: true,
           consignmentNumber: true,
           courierStatus: true,

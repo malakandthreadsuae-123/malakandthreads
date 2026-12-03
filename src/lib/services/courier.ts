@@ -10,6 +10,7 @@ import {
   CenturyError,
   getCenturyConsignmentStatus,
   type CenturyConsignmentRequest,
+  type CenturyEnv,
   type CenturyTracking,
 } from "@/lib/courier/century";
 
@@ -264,14 +265,34 @@ export async function linkCenturyConsignment(orderId: string, consignmentNumber:
 }
 
 /** Customer-safe projection — no payloads, errors or raw courier data. */
-export function publicCourierInfo(s: { provider: string | null; bookingStatus: string | null; consignmentNumber: string | null; courierStatus: string | null; lastTrackedAt: Date | null } | null | undefined) {
+/** The Century environment this store is currently running in (null when not configured or LIVE is still locked). */
+export function storeCenturyEnv(): CenturyEnv | null {
+  const c = centuryConfig();
+  return c.ok ? c.config.env : null;
+}
+
+/**
+ * A UAT consignment is test data. Customers must never see it as real delivery information, so it is hidden
+ * unless the store itself is running in UAT (local testing). In LIVE, or when Century is not configured, it is hidden.
+ */
+export function isTestConsignmentHiddenFromCustomers(providerEnv: string | null | undefined, storeEnv: CenturyEnv | null): boolean {
+  return providerEnv === "uat" && storeEnv !== "uat";
+}
+
+/** Prisma filter for shipments belonging to one environment (rows that never reached Century have no environment and count as UAT/test). */
+export function envShipmentFilter(env: CenturyEnv): Prisma.ShipmentWhereInput {
+  return env === "live" ? { providerEnv: "live" } : { OR: [{ providerEnv: "uat" }, { providerEnv: null }] };
+}
+
+export function publicCourierInfo(s: { provider: string | null; providerEnv: string | null; bookingStatus: string | null; consignmentNumber: string | null; courierStatus: string | null; lastTrackedAt: Date | null } | null | undefined) {
   if (!s || s.provider !== CENTURY || s.bookingStatus !== "BOOKED" || !s.consignmentNumber) return null;
+  if (isTestConsignmentHiddenFromCustomers(s.providerEnv, storeCenturyEnv())) return null;
   return { provider: CENTURY_LABEL, consignmentNumber: s.consignmentNumber, status: s.courierStatus, updatedAt: s.lastTrackedAt };
 }
 
-/** Dashboard numbers for the Courier section. "Delivered" counts only statuses Century itself reported as "Delivered". */
-export async function courierStats() {
-  const base = { provider: CENTURY };
+/** Dashboard numbers for the Courier section, for ONE environment (LIVE numbers never include UAT test bookings). "Delivered" counts only statuses Century itself reported as "Delivered". */
+export async function courierStats(env: CenturyEnv) {
+  const base: Prisma.ShipmentWhereInput = { provider: CENTURY, AND: [envShipmentFilter(env)] };
   const [total, booked, failed, uncertain, requesting, delivered, statuses] = await Promise.all([
     prisma.shipment.count({ where: base }),
     prisma.shipment.count({ where: { ...base, bookingStatus: "BOOKED" } }),
@@ -322,4 +343,79 @@ export async function confirmOrder(
   }
   if (["CONFIRMED", "PROCESSING", "PACKED", "SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED"].includes(order.status)) return { confirmed: true, alreadyConfirmed: true };
   throw new ApiError(409, "INVALID_TRANSITION", `This order is ${order.status.toLowerCase().replace(/_/g, " ")} and cannot be confirmed.`);
+}
+
+// ───────────── Discard a UAT test booking ─────────────
+
+/**
+ * Clears a UAT (test) booking from an order so it can be booked again, for example in LIVE.
+ *  • Only shipments tagged "uat" can be discarded. LIVE shipments (and anything without an environment tag) are always refused.
+ *  • Nothing is deleted: the shipment row stays.
+ *  • Everything happens in ONE database transaction, in this order: (1) the complete shipment snapshot is written to the
+ *    audit log, (2) the booking fields are cleared, (3) an order note is added. If any step fails — including the audit
+ *    write — the whole transaction rolls back and the shipment is left exactly as it was.
+ *  • The clearing is a conditional update, so a concurrent booking or discard cannot be overwritten.
+ */
+export async function discardUatTestBooking(orderId: string, actor: Actor, ip: string | null = null) {
+  return prisma.$transaction(async (tx) => {
+    const order = await tx.order.findUnique({ where: { id: orderId }, select: { id: true, orderNumber: true, shipment: true } });
+    if (!order) throw new ApiError(404, "NOT_FOUND", "Order not found");
+    const s = order.shipment;
+    if (!s || s.provider !== CENTURY || !s.bookingStatus) throw new ApiError(409, "NO_BOOKING", "This order has no Century Express booking to discard.");
+    if (s.providerEnv !== "uat") throw new ApiError(409, "NOT_UAT", "Only UAT test bookings can be discarded. Live courier shipments are never discarded.");
+    const stale = !s.bookingRequestedAt || Date.now() - s.bookingRequestedAt.getTime() > STALE_LOCK_MS;
+    if (s.bookingStatus === "REQUESTING" && !stale) throw new ApiError(409, "IN_PROGRESS", "A booking request for this order is in progress. Try again in a few minutes.");
+
+    const snapshot = {
+      orderNumber: order.orderNumber,
+      providerEnv: s.providerEnv,
+      bookingStatus: s.bookingStatus,
+      consignmentNumber: s.consignmentNumber,
+      trackingNumber: s.trackingNumber,
+      courier: s.courier,
+      bookingAttempts: s.bookingAttempts,
+      bookingRequestedAt: s.bookingRequestedAt,
+      bookedAt: s.bookedAt,
+      courierStatus: s.courierStatus,
+      courierStatusRemark: s.courierStatusRemark,
+      lastTrackedAt: s.lastTrackedAt,
+      lastError: s.lastError,
+      lastErrorAt: s.lastErrorAt,
+      bookingPayload: s.bookingPayload,
+      trackingData: s.trackingData,
+    };
+    // 1. preserve the full snapshot BEFORE anything is cleared (a failure here rolls everything back)
+    await tx.adminAuditLog.create({
+      data: { userId: actor.id, action: "order.courier_discard_uat", entity: "order", entityId: orderId, details: JSON.parse(JSON.stringify(snapshot)), ip },
+    });
+    // 2. clear the booking fields
+    const cleared = await tx.shipment.updateMany({
+      where: { orderId, provider: CENTURY, providerEnv: "uat", bookingStatus: s.bookingStatus, consignmentNumber: s.consignmentNumber },
+      data: {
+        provider: null,
+        providerEnv: null,
+        bookingStatus: null,
+        consignmentNumber: null,
+        bookingPayload: Prisma.DbNull,
+        bookingRequestedAt: null,
+        bookedAt: null,
+        bookingAttempts: 0,
+        courierStatus: null,
+        courierStatusRemark: null,
+        trackingData: Prisma.DbNull,
+        lastTrackedAt: null,
+        lastError: null,
+        lastErrorAt: null,
+        // the booking copied these onto the shipment; clear them only when they are still the booking's values
+        ...(s.consignmentNumber && s.trackingNumber === s.consignmentNumber ? { trackingNumber: null } : {}),
+        ...(s.courier === CENTURY_LABEL ? { courier: null } : {}),
+      },
+    });
+    if (cleared.count !== 1) throw new ApiError(409, "CHANGED", "This booking changed while you were discarding it. Refresh the page and check again.");
+    // 3. order note
+    await tx.orderNote.create({
+      data: { orderId, note: `UAT TEST booking discarded${s.consignmentNumber ? ` (consignment ${s.consignmentNumber})` : ""}. It was a test, not a real shipment. The order can now be booked again.`, userId: actor.id, authorName: actor.name ?? "System" },
+    });
+    return snapshot;
+  });
 }

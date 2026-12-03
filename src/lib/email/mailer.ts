@@ -173,7 +173,22 @@ export async function retryEmail(id: string): Promise<SendResult> {
   });
   if (!taken.count) return "DUPLICATE";
   const row = await prisma.emailLog.findUniqueOrThrow({ where: { id } });
-  return attempt(id, { to: row.to, subject: row.subject, html: row.html!, text: row.text ?? "", template: row.template });
+  let msg: EmailMessage = { to: row.to, subject: row.subject, html: row.html!, text: row.text ?? "", template: row.template };
+  // Emails that carry courier details are rebuilt from the order's current data before re-sending, so an old copy
+  // (e.g. with a UAT test consignment number) is never sent again. Loaded lazily to avoid a circular import.
+  try {
+    const { refreshStoredEmail } = await import("./retry-guard");
+    const fresh = await refreshStoredEmail({ template: row.template, orderId: row.orderId });
+    if (fresh === "BLOCKED") throw new Error("blocked");
+    if (fresh) {
+      msg = { ...msg, ...fresh };
+      await prisma.emailLog.update({ where: { id }, data: { subject: fresh.subject.slice(0, 255), html: fresh.html, text: fresh.text } }); // the stored copy no longer holds stale details
+    }
+  } catch {
+    await prisma.emailLog.update({ where: { id }, data: { status: "FAILED", error: "Not re-sent: this email's delivery details could not be re-checked against the order.", attempts: { increment: 1 } } });
+    return "FAILED";
+  }
+  return attempt(id, msg);
 }
 
 /** Retries recent FAILED emails (for a scheduled job). Returns how many were sent. */

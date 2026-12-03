@@ -6,7 +6,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { cn, formatDateTime } from "@/lib/utils";
 import { ADMIN_ORDER_STATUS_LABELS, type OrderStatusValue } from "@/lib/constants";
 import { centuryConfig } from "@/lib/courier/century";
-import { CENTURY, CENTURY_COUNTRY, COURIER_ELIGIBLE_STATUSES, courierStats } from "@/lib/services/courier";
+import { CENTURY, CENTURY_COUNTRY, COURIER_ELIGIBLE_STATUSES, courierStats, envShipmentFilter } from "@/lib/services/courier";
 import { AdminPagination, adminBtnOutline, adminInput, Card, MobileCard, MobileCards, NoAccess, PageHeader, PillTabs, StatTile, StatusBadge, Table } from "@/components/admin/ui";
 import { CourierTestButton } from "@/components/admin/courier-test-button";
 import { CourierTrackButton } from "@/components/admin/courier-track-button";
@@ -31,7 +31,11 @@ export default async function CourierPage({ searchParams }: { searchParams: SP }
   const q = String(sp.q ?? "").trim().slice(0, 80);
   const page = Math.max(1, Number(sp.page) || 1);
   const cfg = centuryConfig();
-  const stats = await courierStats();
+  // Statistics and the list show ONE environment at a time: LIVE numbers never include UAT test bookings.
+  const storeEnv = cfg.ok ? cfg.config.env : "live";
+  const viewEnv: "uat" | "live" = sp.env === "uat" || sp.env === "live" ? sp.env : storeEnv;
+  const stats = await courierStats(viewEnv);
+  const link = (t?: string) => `/admin/courier?${new URLSearchParams({ ...(t ? { tab: t } : {}), env: viewEnv })}`;
 
   let where: Prisma.OrderWhereInput;
   if (tab === "awaiting") {
@@ -41,7 +45,7 @@ export default async function CourierPage({ searchParams }: { searchParams: SP }
       OR: [{ shipment: null }, { shipment: { consignmentNumber: null } }],
     };
   } else {
-    const sw: Prisma.ShipmentWhereInput = { provider: CENTURY };
+    const sw: Prisma.ShipmentWhereInput = { provider: CENTURY, AND: [envShipmentFilter(viewEnv)] };
     if (tab === "booked") sw.bookingStatus = "BOOKED";
     if (tab === "delivered") Object.assign(sw, { bookingStatus: "BOOKED", courierStatus: "Delivered" });
     if (tab === "failed") sw.bookingStatus = "FAILED";
@@ -75,7 +79,7 @@ export default async function CourierPage({ searchParams }: { searchParams: SP }
       },
     }),
   ]);
-  const params = { tab: tab || undefined, q: q || undefined };
+  const params = { tab: tab || undefined, q: q || undefined, env: viewEnv };
   const attention = stats.uncertain + stats.requesting;
 
   return (
@@ -95,16 +99,22 @@ export default async function CourierPage({ searchParams }: { searchParams: SP }
         {!cfg.ok && <span className="w-full text-[13px] text-muted">{cfg.reason}</span>}
       </div>
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Link href="/admin/courier?tab=awaiting" className="rounded-xl transition hover:ring-2 hover:ring-primary/20"><StatTile label="Awaiting booking" value={stats.awaiting} hint="Confirmed orders without a consignment" tone={stats.awaiting ? "warning" : undefined} /></Link>
-        <Link href="/admin/courier?tab=booked" className="rounded-xl transition hover:ring-2 hover:ring-primary/20"><StatTile label="Booked" value={stats.booked} /></Link>
-        <Link href="/admin/courier?tab=delivered" className="rounded-xl transition hover:ring-2 hover:ring-primary/20"><StatTile label="Delivered" value={stats.delivered} hint="As reported by Century" tone="success" /></Link>
-        <Link href={stats.failed ? "/admin/courier?tab=failed" : "/admin/courier?tab=uncertain"} className="rounded-xl transition hover:ring-2 hover:ring-primary/20"><StatTile label="Needs attention" value={stats.failed + attention} hint={`${stats.failed} failed · ${attention} unclear`} tone={stats.failed + attention ? "danger" : undefined} /></Link>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <PillTabs label="Environment" items={[{ href: "/admin/courier?env=live", label: "LIVE shipments", active: viewEnv === "live" }, { href: "/admin/courier?env=uat", label: "UAT test shipments", active: viewEnv === "uat" }]} />
+        <span className={`text-[12.5px] ${viewEnv === "uat" ? "font-medium text-warning" : "text-muted"}`}>{viewEnv === "live" ? "The numbers and list below are real LIVE bookings only." : "UAT test bookings only — not real deliveries."}</span>
       </div>
 
-      <PillTabs label="Filter shipments" items={TABS.map((t) => ({ href: t.key ? `/admin/courier?tab=${t.key}` : "/admin/courier", label: t.label, active: tab === t.key }))} />
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Link href={link("awaiting")} className="rounded-xl transition hover:ring-2 hover:ring-primary/20"><StatTile label="Awaiting booking" value={stats.awaiting} hint="Confirmed orders without a consignment" tone={stats.awaiting ? "warning" : undefined} /></Link>
+        <Link href={link("booked")} className="rounded-xl transition hover:ring-2 hover:ring-primary/20"><StatTile label="Booked" value={stats.booked} /></Link>
+        <Link href={link("delivered")} className="rounded-xl transition hover:ring-2 hover:ring-primary/20"><StatTile label="Delivered" value={stats.delivered} hint="As reported by Century" tone="success" /></Link>
+        <Link href={link(stats.failed ? "failed" : "uncertain")} className="rounded-xl transition hover:ring-2 hover:ring-primary/20"><StatTile label="Needs attention" value={stats.failed + attention} hint={`${stats.failed} failed · ${attention} unclear`} tone={stats.failed + attention ? "danger" : undefined} /></Link>
+      </div>
+
+      <PillTabs label="Filter shipments" items={TABS.map((t) => ({ href: link(t.key || undefined), label: t.label, active: tab === t.key }))} />
       <form className="mb-5 flex gap-2" role="search">
         {tab && <input type="hidden" name="tab" value={tab} />}
+        <input type="hidden" name="env" value={viewEnv} />
         <input name="q" defaultValue={q} placeholder="Consignment #, order #, customer, city or phone" className={adminInput} aria-label="Search shipments" />
         <button className={adminBtnOutline}>Search</button>
       </form>
@@ -116,7 +126,7 @@ export default async function CourierPage({ searchParams }: { searchParams: SP }
             <tr key={o.id} className="align-top">
               <td className="whitespace-nowrap px-4 py-3 font-mono text-[13px]">
                 {s?.consignmentNumber ?? <span className="font-sans text-muted">—</span>}
-                {s?.providerEnv === "uat" && s.consignmentNumber && <span className="ml-1.5 rounded bg-[#fff4e0] px-1.5 py-0.5 font-sans text-[10.5px] font-medium text-warning">UAT</span>}
+                {s?.providerEnv && s.consignmentNumber && <span className={`ml-1.5 rounded px-1.5 py-0.5 font-sans text-[10.5px] font-semibold ${s.providerEnv === "live" ? "bg-[#e5f5ec] text-success" : "bg-[#fff4e0] text-warning"}`}>{s.providerEnv === "live" ? "LIVE" : "UAT TEST"}</span>}
               </td>
               <td className="whitespace-nowrap px-4 py-3">
                 <Link href={`/admin/orders/${o.id}`} className="font-medium text-navy hover:text-primary">{o.orderNumber}</Link>
@@ -154,7 +164,7 @@ export default async function CourierPage({ searchParams }: { searchParams: SP }
                   <p className="text-[12px] text-muted">AWB / Consignment</p>
                   <p className="font-mono text-[15px] font-semibold">
                     {s?.consignmentNumber ?? <span className="font-sans text-[13px] font-normal text-muted">Not booked</span>}
-                    {s?.providerEnv === "uat" && s.consignmentNumber && <span className="ml-1.5 rounded bg-[#fff4e0] px-1.5 py-0.5 font-sans text-[10.5px] font-medium text-warning">UAT</span>}
+                    {s?.providerEnv && s.consignmentNumber && <span className={`ml-1.5 rounded px-1.5 py-0.5 font-sans text-[10.5px] font-semibold ${s.providerEnv === "live" ? "bg-[#e5f5ec] text-success" : "bg-[#fff4e0] text-warning"}`}>{s.providerEnv === "live" ? "LIVE" : "UAT TEST"}</span>}
                   </p>
                 </div>
                 {s?.bookingStatus ? <StatusBadge status={s.bookingStatus} /> : null}

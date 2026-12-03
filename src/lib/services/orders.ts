@@ -1,4 +1,5 @@
 import "server-only";
+import { CENTURY, isTestConsignmentHiddenFromCustomers, storeCenturyEnv } from "@/lib/services/courier";
 import { isHomeCountry } from "@/lib/constants";
 import { randomBytes } from "node:crypto";
 import { prisma, type Tx } from "@/lib/db";
@@ -225,7 +226,10 @@ export async function createOrder(params: {
 export async function loadOrderEmailData(orderId: string, db: Tx = prisma): Promise<OrderEmailData | null> {
   const o = await db.order.findUnique({ where: { id: orderId }, include: { items: true, shipment: true } });
   if (!o) return null;
-  return { ...o, items: o.items, shipment: o.shipment };
+  // A UAT test consignment is never shown to customers (see isTestConsignmentHiddenFromCustomers).
+  const sh = o.shipment;
+  const hidden = sh && sh.provider === CENTURY && isTestConsignmentHiddenFromCustomers(sh.providerEnv, storeCenturyEnv());
+  return { ...o, items: o.items, shipment: hidden ? { ...sh, courier: null, trackingNumber: null, trackingUrl: null } : sh };
 }
 
 /**
