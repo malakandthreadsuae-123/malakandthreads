@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { ChevronRight, Star } from "lucide-react";
-import { formatAED, discountPercent } from "@/lib/money";
+import { formatAED, discountPercent, isComingSoonPrice } from "@/lib/money";
 import { jsonLdString, breadcrumbLd } from "@/lib/seo";
 import { BackButton } from "./back-button";
 import { cn } from "@/lib/utils";
@@ -54,6 +54,7 @@ export function Breadcrumbs({ items, className }: { items: { name: string; path:
 }
 
 export function Price({ price, regular, className, size = "md" }: { price: number; regular?: number; className?: string; size?: "sm" | "md" | "lg" }) {
+  if (isComingSoonPrice(price)) return <span className={cn("font-medium uppercase tracking-[0.14em] text-gold-dark", size === "lg" ? "text-xl" : "text-[12.5px]", className)}>Coming soon</span>;
   const onSale = regular != null && regular > price;
   const pct = onSale ? discountPercent(regular!, price) : 0;
   return (

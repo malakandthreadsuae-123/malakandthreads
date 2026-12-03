@@ -185,7 +185,7 @@ export async function getFacets(scope: ProductQuery = {}) {
     prisma.product.groupBy({ by: ["brandId"], where: { AND: [where, { brandId: { not: null } }] }, _count: { _all: true } }),
     prisma.productVariant.groupBy({ by: ["size"], where: { ...variantWhere, size: { not: null } }, _count: { productId: true } }),
     prisma.productVariant.findMany({ where: { ...variantWhere, color: { not: null } }, select: { color: true, colorHex: true }, distinct: ["color"] }),
-    prisma.product.aggregate({ where, _max: { price: true }, _min: { price: true } }),
+    prisma.product.aggregate({ where: { AND: [where, { price: { gt: 0 } }] }, _max: { price: true }, _min: { price: true } }),
     prisma.product.count({ where: { AND: [where, { variants: { some: { isActive: true, stock: { gt: 0 } } } }] } }),
     prisma.product.count({ where: { AND: [where, { isOnSale: true }] } }),
     prisma.product.count({ where }),

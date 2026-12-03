@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Heart, Plus, Check } from "lucide-react";
 import { useStore } from "@/components/providers/store";
 import { Price } from "@/components/ui/primitives";
-import { discountPercent } from "@/lib/money";
+import { discountPercent, isComingSoonPrice } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import type { ProductCard as Card } from "@/lib/services/catalog";
 
@@ -51,7 +51,7 @@ export function ProductCard({ product, priority = false, sizes = "(max-width: 64
         </Link>
 
         {(() => {
-          const badge = !product.inStock ? ["Sold out", "bg-charcoal text-ivory"] : pct > 0 ? [`−${pct}%`, "bg-white text-charcoal"] : product.isNew ? ["New", "bg-white text-charcoal"] : null;
+          const badge = isComingSoonPrice(product.price) ? ["Coming soon", "bg-gold text-charcoal"] : !product.inStock ? ["Sold out", "bg-charcoal text-ivory"] : pct > 0 ? [`−${pct}%`, "bg-white text-charcoal"] : product.isNew ? ["New", "bg-white text-charcoal"] : null;
           return badge ? <span className={cn("badge pointer-events-none absolute left-3 top-3 rounded-[2px] tracking-[0.12em]", badge[1])}>{badge[0]}</span> : null;
         })()}
 

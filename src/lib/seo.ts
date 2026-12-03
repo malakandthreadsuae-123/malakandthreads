@@ -200,7 +200,9 @@ export function productLd(p: ProductLdInput) {
   const prices = priced.map((v) => v.price);
   const low = Math.min(...prices);
   const high = Math.max(...prices);
-  if (priced.length > 1 && low !== high) {
+  if (p.price <= 0) {
+    // Coming soon: no offer (a price of 0 must never be published)
+  } else if (priced.length > 1 && low !== high) {
     ld.offers = {
       "@type": "AggregateOffer",
       priceCurrency: "AED",

@@ -9,7 +9,7 @@ import { QuantityStepper } from "./cart-parts";
 import { WhatsAppIcon } from "@/components/ui/icons";
 import { Price } from "@/components/ui/primitives";
 import { whatsappLink, productInquiryMessage } from "@/lib/whatsapp";
-import { formatAED } from "@/lib/money";
+import { formatAED, isComingSoonPrice } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 type Variant = { id: string; sku: string; size: string | null; color: string | null; colorHex: string | null; stock: number; priceOverride: number | null };
@@ -61,6 +61,23 @@ export function ProductPurchase({
     setBusy(null);
     if (ok && mode === "buy") router.push("/checkout");
   };
+
+  if (isComingSoonPrice(product.price)) {
+    return (
+      <div>
+        <Price price={0} size="lg" />
+        <p className="mt-3 text-[14px] leading-relaxed text-muted">This piece is not available to order yet. Message us on WhatsApp and we will tell you as soon as it arrives.</p>
+        <a
+          href={whatsappLink(settings.whatsappNumber, `Hello MALAKAND THREADS, please let me know when "${product.name}" is available. ${productUrl}`)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn-gold mt-5 flex w-full items-center justify-center gap-2"
+        >
+          <WhatsAppIcon className="h-4 w-4" /> Notify me on WhatsApp
+        </a>
+      </div>
+    );
+  }
 
   return (
     <div>

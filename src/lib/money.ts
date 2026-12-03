@@ -29,3 +29,6 @@ export function discountPercent(regular: number, sale: number | null | undefined
   if (!sale || sale >= regular || regular <= 0) return 0;
   return Math.round(((regular - sale) / regular) * 100);
 }
+
+/** A product listed with price 0 is "Coming soon": shown with its name and photo, not yet for sale. */
+export const isComingSoonPrice = (fils: number) => fils <= 0;

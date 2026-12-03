@@ -20,6 +20,7 @@ const MAIN: Item[] = [
   { href: "/admin/products", label: "Products", icon: Package, perms: ["products.read"] },
   { href: "/admin/categories", label: "Categories", icon: FolderTree, perms: ["products.read"] },
   { href: "/admin/customers", label: "Customers", icon: Users, perms: ["customers.read"] },
+  { href: "/admin/coupons", label: "Promo Codes", icon: Tag, perms: ["coupons.write"] },
   { href: "/admin/testimonials", label: "Reviews & Feedback", icon: MessageSquareQuote, perms: ["homepage.write", "reviews.write"], match: ["/admin/testimonials", "/admin/reviews"] },
   { href: "/admin/courier", label: "Century Express", icon: Truck, perms: ["orders.read"] },
   { href: "/admin/emails", label: "Email Logs", icon: MailCheck, perms: ["orders.read"] },
@@ -30,7 +31,6 @@ const MAIN: Item[] = [
 const MORE: Item[] = [
   { href: "/admin/inventory", label: "Stock", icon: Boxes, perms: ["products.read"] },
   { href: "/admin/brands", label: "Brands", icon: Tags, perms: ["products.read"] },
-  { href: "/admin/coupons", label: "Discount codes", icon: Tag, perms: ["coupons.write"] },
   { href: "/admin/messages", label: "Messages", icon: Mail, perms: ["customers.read"] },
   { href: "/admin/homepage", label: "Homepage & banners", icon: Home, perms: ["homepage.write"] },
   { href: "/admin/pages", label: "Pages", icon: FileText, perms: ["content.write"] },

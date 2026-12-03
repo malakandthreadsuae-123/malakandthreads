@@ -8,7 +8,7 @@ import { ResourceForm, type FieldDef } from "@/components/admin/forms";
 export const metadata = { title: "Coupon" };
 
 const fields: FieldDef[] = [
-  { name: "code", label: "Code", type: "text", required: true, half: true, help: "Letters, numbers, - and _. Customers type this at checkout." },
+  { name: "code", label: "Promo code", type: "text", required: true, half: true, help: "Letters, numbers, - and _. Customers type this at checkout (capital letters are optional for them)." },
   { name: "type", label: "Type", type: "select", half: true, options: [{ value: "PERCENTAGE", label: "Percentage off" }, { value: "FIXED", label: "Fixed amount off (AED)" }, { value: "FREE_SHIPPING", label: "Free delivery" }] },
   { name: "value", label: "Value (% or AED)", type: "number", half: true },
   { name: "maxDiscount", label: "Max discount (AED, % coupons)", type: "number", half: true },
@@ -16,8 +16,8 @@ const fields: FieldDef[] = [
   { name: "usageLimit", label: "Total usage limit", type: "number", half: true },
   { name: "perCustomerLimit", label: "Uses per customer", type: "number", half: true },
   { name: "description", label: "Internal description", type: "text", half: true },
-  { name: "startsAt", label: "Starts", type: "datetime", half: true },
-  { name: "endsAt", label: "Ends", type: "datetime", half: true },
+  { name: "startsAt", label: "Valid from (leave empty to start now)", type: "datetime", half: true },
+  { name: "endsAt", label: "Valid until (leave empty for no end date)", type: "datetime", half: true },
   { name: "isActive", label: "Active", type: "checkbox" },
 ];
 
@@ -32,7 +32,7 @@ export default async function CouponEdit({ params }: { params: Promise<{ id: str
   if (!isNew && !c) notFound();
   return (
     <div>
-      <PageHeader title={c ? `Coupon ${c.code}` : "New coupon"} description="Times are UAE time (GST, UTC+4)." back={{ href: "/admin/coupons", label: "Coupons" }} />
+      <PageHeader title={c ? `Promo code ${c.code}` : "New promo code"} description="Choose the discount and how long it is valid. Times are UAE time (GST, UTC+4)." back={{ href: "/admin/coupons", label: "Promo Codes" }} />
       <Card>
         <ResourceForm
           fields={fields}
