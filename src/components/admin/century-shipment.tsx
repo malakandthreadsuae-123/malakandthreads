@@ -91,7 +91,7 @@ export function CenturyShipmentPanel({ orderId, config, eligible, canWrite, ship
       setFieldErrors({ materialCost: "Enter the material cost (use 0 if none)" });
       return;
     }
-    if (!confirm(`Create a Century Express shipment${config.ok && config.env === "uat" ? " in the UAT test environment" : ""} for this order?`)) return;
+    if (!confirm(config.ok && config.env === "live" ? "Book Century Express LIVE? This creates a REAL shipment and a real consignment number for this order." : "Book Century Express in the UAT TEST environment? This is a test booking, not a real shipment.")) return;
     void run("book", async () => {
       const r = await api<{ consignmentNumber: string }>(`/api/admin/orders/${orderId}/courier`, {
         method: "POST",
@@ -120,7 +120,7 @@ export function CenturyShipmentPanel({ orderId, config, eligible, canWrite, ship
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1.5 font-medium"><Truck className="h-4 w-4" aria-hidden /> Century Express</span>
         {config.ok ? (
-          <span className={`rounded px-2 py-0.5 text-[11px] font-semibold uppercase ${config.env === "live" ? "bg-success/15 text-success" : "bg-warning/15 text-warning"}`}>{config.env === "live" ? "Live" : "UAT · test"}</span>
+          <span className={`rounded px-2 py-0.5 text-[11px] font-semibold uppercase ${config.env === "live" ? "bg-success/15 text-success" : "bg-warning/15 text-warning"}`}>{config.env === "live" ? "LIVE · real shipments" : "UAT · test only"}</span>
         ) : (
           <span className="rounded bg-sand px-2 py-0.5 text-[11px] font-semibold uppercase text-muted">Not configured</span>
         )}
@@ -141,6 +141,7 @@ export function CenturyShipmentPanel({ orderId, config, eligible, canWrite, ship
       {booked ? (
         <>
           <div className="rounded border border-line bg-sand/40 p-3">
+            <p className={`mb-2 rounded px-2 py-1 text-[12px] font-semibold ${s.providerEnv === "live" ? "bg-success/15 text-success" : "bg-warning/15 text-warning"}`}>{s.providerEnv === "live" ? "LIVE consignment — a real Century Express shipment" : "UAT TEST consignment — not a real shipment. Do not hand a parcel to Century for this number."}</p>
             <p className="text-[12px] text-muted">AWB / Consignment number</p>
             <p className="flex items-center gap-2 font-mono text-[18px] font-semibold">
               {s.consignmentNumber}
@@ -273,7 +274,7 @@ export function CenturyShipmentPanel({ orderId, config, eligible, canWrite, ship
               )}
               <button type="submit" disabled={busy !== null} className={adminBtn}>
                 {busy === "book" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Truck className="h-4 w-4" aria-hidden />}
-                {s?.bookingStatus === "UNCERTAIN" ? "Send booking again (Century confirmed none exists)" : s?.bookingStatus === "FAILED" ? "Retry Century shipment" : "Create Century shipment"}
+                {s?.bookingStatus === "UNCERTAIN" ? "Send booking again (Century confirmed none exists)" : s?.bookingStatus === "FAILED" ? "Retry Century booking" : config.ok && config.env === "live" ? "Book Century Express (LIVE)" : "Book Century Express (UAT test)"}
               </button>
             </form>
           )}

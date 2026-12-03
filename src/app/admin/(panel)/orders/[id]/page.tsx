@@ -8,7 +8,7 @@ import { prisma } from "@/lib/db";
 import { TRANSITIONS } from "@/lib/services/orders";
 import { formatAED } from "@/lib/money";
 import { formatDateTime } from "@/lib/utils";
-import { isHomeCountry, countryName, deliveryCityLine, emirateLabel, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, type OrderStatusValue } from "@/lib/constants";
+import { isHomeCountry, countryName, deliveryCityLine, emirateLabel, ADMIN_ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, type OrderStatusValue } from "@/lib/constants";
 import { whatsappLink } from "@/lib/whatsapp";
 import { adminBtnOutline, Card, NoAccess, PageHeader, StatusBadge } from "@/components/admin/ui";
 import { CodPaymentButtons, ConfirmOrderPanel, IntlShippingFeeForm, OrderNoteForm, OrderStatusForm } from "@/components/admin/order-actions";
@@ -17,7 +17,7 @@ import { CenturyShipmentPanel, type CenturyPanelShipment } from "@/components/ad
 import { EmailRetryButton } from "@/components/admin/email-history";
 import { AUDIENCE_LABELS, EMAIL_STATUS_LABELS, EMAIL_STATUS_TONE, emailAudience, emailTypeLabel, isRetryable } from "@/lib/email/labels";
 import { centuryConfig } from "@/lib/courier/century";
-import { autoBookingBlocker, bookingDefaults, CENTURY, COURIER_ELIGIBLE_STATUSES } from "@/lib/services/courier";
+import { bookingDefaults, CENTURY, COURIER_ELIGIBLE_STATUSES } from "@/lib/services/courier";
 
 export const metadata = { title: "Order" };
 
@@ -51,7 +51,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
   const courierEligible = international
     ? { ok: false, reason: "International order — Century Express delivers inside the UAE only. Arrange international shipping separately and add the tracking details under Update order." }
     : !COURIER_ELIGIBLE_STATUSES.includes(status)
-    ? { ok: false, reason: status === "PENDING" ? "Confirm the order before booking a courier." : `Orders that are ${ORDER_STATUS_LABELS[status].toLowerCase()} cannot be booked with the courier.` }
+    ? { ok: false, reason: status === "PENDING" ? "Confirm the order first. A courier is booked only after the order is marked Packing Complete." : ["CONFIRMED", "PROCESSING"].includes(status) ? "Pack the parcel, then set the order status to Packing Complete. Book Century Express becomes available at that point." : status === "SHIPPED" || status === "OUT_FOR_DELIVERY" || status === "DELIVERED" ? "This order has already moved past packing, so it cannot be booked from here." : `Orders that are ${ADMIN_ORDER_STATUS_LABELS[status].toLowerCase()} cannot be booked with the courier.` }
     : onlinePending
       ? { ok: false, reason: "Online payment has not been confirmed for this order." }
       : { ok: true };
@@ -76,11 +76,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
   const defaults = (await bookingDefaults(o.id)) ?? { weightKg: null, city: o.emirate ? emirateLabel(o.emirate) : o.city, specialInstruction: "", codDue: null };
 
   const pendingConfirm = canWrite && status === "PENDING" && allowed.includes("CONFIRMED");
-  const autoBlock = autoBookingBlocker(o);
-  const confirmCourier = autoBlock || !cfg.ok
-    ? { blocked: autoBlock ?? "Century Express is not configured." }
-    : { env: cfg.config.env, weightKg: defaults.weightKg, city: defaults.city, specialInstruction: defaults.specialInstruction, codDue: defaults.codDue };
-  // Confirming happens only through the panel above, so that it always books the courier as well.
+  // Confirming happens only through the panel above and never books a courier.
   const statusOptions = pendingConfirm ? allowed.filter((x) => x !== "CONFIRMED") : allowed;
 
   return (
@@ -104,7 +100,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
         <div><p className="text-[12px] text-muted">Total</p><p className="mt-0.5 text-[18px] font-semibold tabular-nums">{formatAED(o.total)}</p></div>
         <div>
           <p className="text-[12px] text-muted">Courier</p>
-          <p className="mt-0.5 text-[13px] font-medium">{panelShipment?.consignmentNumber ? `Century Express · ${panelShipment.consignmentNumber}` : o.shipment?.trackingNumber ? `${o.shipment.courier ?? "Courier"} · ${o.shipment.trackingNumber}` : <span className="text-muted">Not booked</span>}</p>
+          <p className="mt-0.5 text-[13px] font-medium">{panelShipment?.consignmentNumber ? `Century Express · ${panelShipment.consignmentNumber}` : o.shipment?.trackingNumber ? `${o.shipment.courier ?? "Courier"} · ${o.shipment.trackingNumber}` : <span className="text-muted">Not booked</span>}{panelShipment?.consignmentNumber && panelShipment.providerEnv && <span className={`ml-2 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${panelShipment.providerEnv === "live" ? "bg-success/15 text-success" : "bg-warning/15 text-warning"}`}>{panelShipment.providerEnv === "live" ? "Live" : "UAT test"}</span>}</p>
         </div>
         {(o.couponCode || international) && (
           <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
@@ -119,7 +115,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
           <p className="font-semibold text-navy">This order is waiting for confirmation</p>
           <p className="mb-3 text-[13px] text-muted">Check the items, address and phone below, then confirm.</p>
           <div className="rounded-lg border border-line bg-white p-4">
-            <ConfirmOrderPanel orderId={o.id} orderNumber={o.orderNumber} courier={confirmCourier} />
+            <ConfirmOrderPanel orderId={o.id} orderNumber={o.orderNumber} />
           </div>
         </div>
       )}
@@ -176,7 +172,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
                 <li key={h.id} className="flex gap-3">
                   <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden />
                   <div>
-                    <p><strong>{ORDER_STATUS_LABELS[h.status as OrderStatusValue]}</strong> · <span className="text-muted">{formatDateTime(h.createdAt)}</span></p>
+                    <p><strong>{ADMIN_ORDER_STATUS_LABELS[h.status as OrderStatusValue]}</strong> · <span className="text-muted">{formatDateTime(h.createdAt)}</span></p>
                     {h.note && <p className="text-muted">{h.note}</p>}
                   </div>
                 </li>
@@ -184,7 +180,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
             </ol>
           </Card>
 
-          <Card title="Century Express courier" description="Booking is manual and happens once per order. Confirming an order never books a courier.">
+          <Card title="Century Express courier" description="Booking is manual: mark the order Packing Complete, then click Book Century Express (once per order). Confirming never books a courier.">
             <CenturyShipmentPanel
               orderId={o.id}
               config={cfg.ok ? { ok: true, env: cfg.config.env } : { ok: false, reason: cfg.reason }}

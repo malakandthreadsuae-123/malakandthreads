@@ -52,10 +52,11 @@ function fakeCentury(handlers: { add?: (body: Record<string, unknown>) => Respon
   }));
 }
 
+/** An order that is Packing Complete (PACKED) — the only state a courier can be booked from. */
 async function confirmedOrder(over: Record<string, unknown> = {}) {
   const p = await makeProduct({ price: 10000, stock: 20 });
   const o = await createOrder({ input: checkoutInput(over), items: [{ variantId: p.variants[0].id, quantity: 1 }], userId: null, ip: null });
-  await prisma.order.update({ where: { id: o.id }, data: { status: "CONFIRMED" } });
+  await prisma.order.update({ where: { id: o.id }, data: { status: "PACKED" } });
   return o;
 }
 
@@ -306,7 +307,7 @@ describe("Century Express — full flow through the real API routes", () => {
     for (const k of ["checkout", "cart", "admin-login", "courier-book", "courier-track"]) resetRateLimit(`${k}:unknown`);
   });
 
-  it("customer order → admin confirms → books once → tracks → shipped email carries the consignment number", async () => {
+  it("customer order → confirm → packing complete → books once → tracks → shipped email carries the consignment number", async () => {
     // 1. customer places a COD order through the real checkout
     const p = await makeProduct({ price: 18000, stock: 5 });
     await cartItems.POST(jsonRequest("/api/cart/items", "POST", { variantId: p.variants[0].id, quantity: 1 }), ctx);
@@ -314,7 +315,7 @@ describe("Century Express — full flow through the real API routes", () => {
     expect(placed.status).toBe(201);
     const order = await prisma.order.findUniqueOrThrow({ where: { orderNumber: String((await body(placed)).data.orderNumber) } });
 
-    // 2. booking requires an admin session, and a confirmed order
+    // 2. booking requires an admin session, and an order that is Packing Complete
     fakeCentury({ status: (num) => json({ ...realUatStatusReply, ConsignmnentDetails: { ...realUatStatusReply.ConsignmnentDetails, consignmentnumber: num, bookingnumber: order.orderNumber, ConsignmentStatus: "Out For Delivery" } }) });
     expect((await courierBookRoute.POST(jsonRequest(`/api/admin/orders/${order.id}/courier`, "POST", input), idCtx(order.id))).status).toBe(401);
     await loginAdmin();
@@ -322,6 +323,11 @@ describe("Century Express — full flow through the real API routes", () => {
     expect(early.status).toBe(409);
     expect(calls.some((c) => c.url.includes("/AddConsignmentAPI"))).toBe(false);
     expect((await adminOrderRoute.PATCH(jsonRequest(`/api/admin/orders/${order.id}`, "PATCH", { status: "CONFIRMED", notifyCustomer: false }), idCtx(order.id))).status).toBe(200);
+    // confirmed is still not enough: the parcel must be packed first
+    const stillEarly = await courierBookRoute.POST(jsonRequest(`/api/admin/orders/${order.id}/courier`, "POST", input), idCtx(order.id));
+    expect(stillEarly.status).toBe(409);
+    expect(calls.some((c) => c.url.includes("/AddConsignmentAPI"))).toBe(false);
+    expect((await adminOrderRoute.PATCH(jsonRequest(`/api/admin/orders/${order.id}`, "PATCH", { status: "PACKED", notifyCustomer: false }), idCtx(order.id))).status).toBe(200);
 
     // 3. book → 201 with the number Century returned, persisted on the order
     const booked = await courierBookRoute.POST(jsonRequest(`/api/admin/orders/${order.id}/courier`, "POST", input), idCtx(order.id));
@@ -350,7 +356,7 @@ describe("Century Express — full flow through the real API routes", () => {
     expect(calls.find((c) => c.url.includes("/getconsignmentstatus"))!.url).toContain(`ConsignmentNumber=${num}`);
 
     // 6. booking/tracking never change the order status by themselves; the admin marks it shipped
-    expect((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe("CONFIRMED");
+    expect((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe("PACKED");
     expect((await adminOrderRoute.PATCH(jsonRequest(`/api/admin/orders/${order.id}`, "PATCH", { status: "SHIPPED" }), idCtx(order.id))).status).toBe(200);
     const shippedMail = await prisma.emailLog.findFirstOrThrow({ where: { orderId: order.id, template: "order_shipped" } });
     expect(shippedMail.html).toContain("Century Express");
@@ -370,16 +376,16 @@ describe("Century Express — full flow through the real API routes", () => {
   });
 });
 
-describe("Confirm order → automatic Century Express booking", () => {
+describe("Confirm order never books; Century is booked only after Packing Complete", () => {
   const ctx = { params: Promise.resolve({}) } as never;
   const idCtx = (id: string) => ({ params: Promise.resolve({ id }) }) as never;
-  type Res = { ok: boolean; data: { confirmed: boolean; alreadyConfirmed: boolean; booking: { status: string; consignmentNumber?: string; message?: string; alreadyBooked?: boolean } }; error?: { code: string } };
-  const courier = { weightKg: 1.5, pieces: 1, materialCost: 0, isDomestic: true, city: "Dubai", specialInstruction: "TEST" };
-  const confirm = async (id: string, body: Record<string, unknown> = { courier }) => {
+  type Res = { ok: boolean; data: { confirmed: boolean; alreadyConfirmed: boolean; booking?: unknown }; error?: { code: string } };
+  const confirm = async (id: string, body: Record<string, unknown> = {}) => {
     const r = await confirmRoute.POST(jsonRequest(`/api/admin/orders/${id}/confirm`, "POST", body), idCtx(id));
     return { status: r.status, body: (await r.json()) as Res };
   };
   const adds = () => calls.filter((c) => c.url.includes("/AddConsignmentAPI")).length;
+  const setStatus = (id: string, status: string) => prisma.order.update({ where: { id }, data: { status: status as never } });
   async function loginAs(role: string) {
     const a = await makeUser(role, "Password123x");
     expect((await adminLoginRoute.POST(jsonRequest("/api/admin/auth/login", "POST", { email: a.email, password: "Password123x" }), ctx)).status).toBe(200);
@@ -394,102 +400,116 @@ describe("Confirm order → automatic Century Express booking", () => {
     await loginAs("order_manager");
   });
 
-  it("one click confirms the order AND books exactly one consignment, saved on the order; the customer email still goes out", async () => {
+  it("confirming only confirms: no Century call, no shipment record, customer email still sent", async () => {
     const o = await pendingOrder();
     fakeCentury();
     const r = await confirm(o.id);
     expect(r.status).toBe(200);
-    expect(r.body.data).toMatchObject({ confirmed: true, alreadyConfirmed: false, booking: { status: "BOOKED", alreadyBooked: false } });
-    expect(adds()).toBe(1);
-    const num = r.body.data.booking.consignmentNumber!;
-    expect(num).toBe(String(nextConsignment));
+    expect(r.body.data).toEqual({ confirmed: true, alreadyConfirmed: false });
+    expect(calls).toHaveLength(0);
     expect((await prisma.order.findUniqueOrThrow({ where: { id: o.id } })).status).toBe("CONFIRMED");
-    const sh = await prisma.shipment.findUniqueOrThrow({ where: { orderId: o.id } });
-    expect(sh).toMatchObject({ bookingStatus: "BOOKED", consignmentNumber: num, trackingNumber: num, providerEnv: "uat", bookingAttempts: 1 });
-    expect(sh.bookedAt).not.toBeNull();
-    expect(JSON.parse(String(calls.find((c) => c.url.includes("/AddConsignmentAPI"))!.init.body))).toMatchObject({ BookingRefNo: o.orderNumber, Weight: 1.5, Pieces: 1, City: "Dubai" });
+    expect(await prisma.shipment.findUnique({ where: { orderId: o.id } })).toBeNull();
     expect(await prisma.emailLog.count({ where: { orderId: o.id, template: "order_confirmed" } })).toBe(1);
-    // tracking still works on the auto-booked consignment
-    fakeCentury({ status: (n) => json(statusBody(n, o.orderNumber, "In Transit")) });
-    expect((await trackCenturyShipment(o.id)).courierStatus).toBe("In Transit");
+    // even if the old booking details are still posted, nothing is sent to Century
+    await confirm(o.id, { courier: { weightKg: 1, pieces: 1, materialCost: 0, isDomestic: true, city: "Dubai" } });
+    expect(adds()).toBe(0);
   });
 
-  it("repeated confirmations, double clicks and refreshes never create a second consignment", async () => {
+  it("repeated confirms are harmless (one email, no courier)", async () => {
     const o = await pendingOrder();
-    fakeCentury({ add: async () => { await new Promise((res) => setTimeout(res, 120)); return json(`true, ${++nextConsignment}`); } });
-    const both = await Promise.all([confirm(o.id), confirm(o.id)]); // double click
-    expect(adds()).toBe(1);
-    expect(both.map((b) => b.status)).toEqual([200, 200]);
-    const again = await confirm(o.id); // later repeat / refresh
-    expect(again.body.data).toMatchObject({ alreadyConfirmed: true, booking: { status: "BOOKED", alreadyBooked: true } });
-    expect(adds()).toBe(1);
-    expect(await prisma.emailLog.count({ where: { orderId: o.id, template: "order_confirmed" } })).toBe(1);
-  });
-
-  it("a failed booking keeps the order Confirmed, reports Century's reason and stores it; a known failure may be retried", async () => {
-    const o = await pendingOrder();
-    fakeCentury({ add: () => json("false, Invalid city") });
-    const r = await confirm(o.id);
-    expect(r.body.data.booking.status).toBe("FAILED");
-    expect(r.body.data.booking.message).toContain("Invalid city");
-    expect((await prisma.order.findUniqueOrThrow({ where: { id: o.id } })).status).toBe("CONFIRMED");
-    expect(await prisma.shipment.findUniqueOrThrow({ where: { orderId: o.id } })).toMatchObject({ bookingStatus: "FAILED", consignmentNumber: null });
-    expect((await prisma.order.findUniqueOrThrow({ where: { id: o.id } })).status).not.toBe("SHIPPED");
     fakeCentury();
-    calls = [];
-    const retry = await confirm(o.id);
-    expect(retry.body.data.booking.status).toBe("BOOKED");
+    const both = await Promise.all([confirm(o.id), confirm(o.id)]);
+    expect(both.map((b) => b.status)).toEqual([200, 200]);
+    expect((await confirm(o.id)).body.data).toEqual({ confirmed: true, alreadyConfirmed: true });
+    expect(calls).toHaveLength(0);
+    expect(await prisma.emailLog.count({ where: { orderId: o.id, template: "order_confirmed" } })).toBe(1);
+  });
+
+  it("a courier cannot be booked while the order is Pending, Confirmed or Processing — only at Packing Complete", async () => {
+    const o = await pendingOrder();
+    fakeCentury();
+    for (const st of ["PENDING", "CONFIRMED", "PROCESSING"]) {
+      await setStatus(o.id, st);
+      await expect(bookCenturyShipment(o.id, input, actor)).rejects.toMatchObject({ status: 409, code: "NOT_ELIGIBLE" });
+    }
+    expect(adds()).toBe(0);
+    await setStatus(o.id, "PACKED");
+    const s = await bookCenturyShipment(o.id, input, actor);
+    expect(s).toMatchObject({ bookingStatus: "BOOKED", providerEnv: "uat" });
     expect(adds()).toBe(1);
   });
 
-  it("a timeout is 'outcome unknown' and is never retried automatically", async () => {
-    const o = await pendingOrder();
+  it("works for Cash on Delivery and for successfully paid card orders, not for unpaid card orders", async () => {
+    fakeCentury();
+    const cod = await pendingOrder();
+    await setStatus(cod.id, "PACKED");
+    await expect(bookCenturyShipment(cod.id, input, actor)).resolves.toMatchObject({ bookingStatus: "BOOKED" });
+
+    const card = await pendingOrder({ paymentMethod: "STRIPE" });
+    await setStatus(card.id, "PACKED");
+    await expect(bookCenturyShipment(card.id, input, actor)).rejects.toMatchObject({ code: "NOT_ELIGIBLE" }); // payment not confirmed
+    expect(adds()).toBe(1);
+    await prisma.order.update({ where: { id: card.id }, data: { paymentStatus: "PAID" } });
+    await expect(bookCenturyShipment(card.id, input, actor)).resolves.toMatchObject({ bookingStatus: "BOOKED" });
+    expect(adds()).toBe(2);
+  });
+
+  it("international orders cannot be booked with Century", async () => {
+    const o = await pendingOrder({ country: "GB", emirate: null, region: "Greater Manchester", postalCode: "M1 1AA", city: "Manchester", area: "", phone: "+44 7700 900123", paymentMethod: "INVOICE" });
+    await setStatus(o.id, "PACKED");
+    fakeCentury();
+    await expect(bookCenturyShipment(o.id, input, actor)).rejects.toMatchObject({ code: "NOT_ELIGIBLE" });
+    expect(adds()).toBe(0);
+  });
+
+  it("double clicks and repeat clicks create only one consignment", async () => {
+    const o = await confirmedOrder();
+    fakeCentury({ add: async () => { await new Promise((res) => setTimeout(res, 120)); return json(`true, ${++nextConsignment}`); } });
+    const results = await Promise.allSettled([bookCenturyShipment(o.id, input, actor), bookCenturyShipment(o.id, input, actor)]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    await expect(bookCenturyShipment(o.id, input, actor)).rejects.toMatchObject({ code: "ALREADY_BOOKED" });
+    expect(adds()).toBe(1);
+  });
+
+  it("a timeout is 'outcome unknown' and is never re-sent without explicit confirmation", async () => {
+    const o = await confirmedOrder();
     fakeCentury({ add: () => { const e = new Error("timed out"); e.name = "TimeoutError"; throw e; } });
-    const r = await confirm(o.id);
-    expect(r.body.data.booking.status).toBe("UNKNOWN");
+    await expect(bookCenturyShipment(o.id, input, actor)).rejects.toMatchObject({ code: "COURIER_TIMEOUT" });
     expect(adds()).toBe(1);
     expect((await prisma.shipment.findUniqueOrThrow({ where: { orderId: o.id } })).bookingStatus).toBe("UNCERTAIN");
     fakeCentury();
     calls = [];
-    const again = await confirm(o.id);
-    expect(again.body.data.booking.status).toBe("UNKNOWN");
+    await expect(bookCenturyShipment(o.id, input, actor)).rejects.toMatchObject({ code: "UNCERTAIN" });
     expect(adds()).toBe(0);
   });
 
-  it("an incomplete address is not sent to Century; the order is confirmed and the reason is recorded", async () => {
-    const o = await pendingOrder();
-    await prisma.order.update({ where: { id: o.id }, data: { building: " " } });
-    fakeCentury();
-    const r = await confirm(o.id);
-    expect(r.body.data.booking.status).toBe("FAILED");
-    expect(adds()).toBe(0);
+  it("a rejected booking stays FAILED (order untouched, error stored) and may be retried", async () => {
+    const o = await confirmedOrder();
+    fakeCentury({ add: () => json("false, Invalid city") });
+    await expect(bookCenturyShipment(o.id, input, actor)).rejects.toMatchObject({ status: 502 });
     expect(await prisma.shipment.findUniqueOrThrow({ where: { orderId: o.id } })).toMatchObject({ bookingStatus: "FAILED", consignmentNumber: null });
-    expect((await prisma.shipment.findUniqueOrThrow({ where: { orderId: o.id } })).lastError).toContain("Not sent to Century");
-  });
-
-  it("international orders are confirmed without a Century booking", async () => {
-    const o = await pendingOrder({ country: "GB", emirate: null, region: "Greater Manchester", postalCode: "M1 1AA", city: "Manchester", area: "", phone: "+44 7700 900123", paymentMethod: "INVOICE" });
+    expect((await prisma.order.findUniqueOrThrow({ where: { id: o.id } })).status).toBe("PACKED");
     fakeCentury();
-    const r = await confirm(o.id, { courier: null });
-    expect(r.body.data).toMatchObject({ confirmed: true, booking: { status: "SKIPPED" } });
-    expect(adds()).toBe(0);
+    calls = [];
+    await expect(bookCenturyShipment(o.id, input, actor)).resolves.toMatchObject({ bookingStatus: "BOOKED" });
   });
 
-  it("requires an admin with order-edit permission, and leaves other orders' shipments untouched", async () => {
+  it("existing shipments are preserved, booked records record their environment, and confirm needs order-edit permission", async () => {
     const other = await confirmedOrder();
     fakeCentury();
     await bookCenturyShipment(other.id, input, actor);
     const before = await prisma.shipment.findUniqueOrThrow({ where: { orderId: other.id } });
+    expect(before.providerEnv).toBe("uat"); // UAT test consignments are tagged so they are never mistaken for live ones
     const o = await pendingOrder();
     calls = [];
     resetCookies();
     expect((await confirm(o.id)).status).toBe(401);
     await loginAs("product_manager");
     expect((await confirm(o.id)).status).toBe(403);
-    expect(adds()).toBe(0);
     expect((await prisma.order.findUniqueOrThrow({ where: { id: o.id } })).status).toBe("PENDING");
     await loginAs("order_manager");
     await confirm(o.id);
     expect(await prisma.shipment.findUniqueOrThrow({ where: { orderId: other.id } })).toEqual(before);
+    expect(adds()).toBe(0);
   });
 });

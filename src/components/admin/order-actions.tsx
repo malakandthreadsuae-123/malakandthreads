@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { api } from "@/lib/client-api";
 import { useToast } from "@/components/providers/toast";
-import { ORDER_STATUS_LABELS, type OrderStatusValue } from "@/lib/constants";
+import { ADMIN_ORDER_STATUS_LABELS, type OrderStatusValue } from "@/lib/constants";
 import { adminBtn, adminBtnOutline, adminInput } from "./ui";
 
 export function OrderStatusForm({
@@ -64,7 +64,7 @@ export function OrderStatusForm({
           <div>
             <label htmlFor="os-status" className="mb-1 block text-[12px] font-medium uppercase tracking-[0.1em]">Move to</label>
             <select id="os-status" className={adminInput} value={status} onChange={(e) => setStatus(e.target.value as OrderStatusValue)}>
-              {options.map((s) => <option key={s} value={s}>{ORDER_STATUS_LABELS[s]}</option>)}
+              {options.map((s) => <option key={s} value={s}>{ADMIN_ORDER_STATUS_LABELS[s]}</option>)}
             </select>
           </div>
           <div>
@@ -194,88 +194,32 @@ export function IntlShippingFeeForm({ orderId, current, pending, locked }: { ord
 }
 
 
-type ConfirmResult = {
-  confirmed: boolean;
-  alreadyConfirmed: boolean;
-  booking:
-    | { status: "BOOKED"; consignmentNumber: string; env: string | null; alreadyBooked: boolean }
-    | { status: "FAILED"; message: string; fields?: Record<string, string> }
-    | { status: "UNKNOWN" | "IN_PROGRESS" | "SKIPPED"; message: string };
-};
-
 /**
- * "Confirm order" for pending orders: confirms the order and, for UAE orders, books Century Express in the same step
- * (one request; the server locks the booking so it can never run twice). Courier details are pre-filled where known.
+ * "Confirm order" for pending orders. Confirming ONLY confirms the order — no courier is booked.
+ * Century Express is booked afterwards from the courier section, once the order is marked Packing Complete.
  */
-export function ConfirmOrderPanel({
-  orderId,
-  orderNumber,
-  courier,
-}: {
-  orderId: string;
-  orderNumber: string;
-  /** null = this order is not booked automatically (reason shown); otherwise the pre-filled booking details. */
-  courier: { env: string; weightKg: number | null; city: string; specialInstruction: string; codDue: number | null } | { blocked: string };
-}) {
+export function ConfirmOrderPanel({ orderId, orderNumber }: { orderId: string; orderNumber: string }) {
   const router = useRouter();
   const { toast } = useToast();
-  const bookable = !("blocked" in courier);
-  const [weight, setWeight] = useState(bookable && courier.weightKg != null ? String(courier.weightKg) : "");
-  const [pieces, setPieces] = useState("1");
-  const [material, setMaterial] = useState(bookable && courier.codDue != null ? courier.codDue.toFixed(2) : "0");
-  const [city, setCity] = useState(bookable ? courier.city : "");
-  const [instr, setInstr] = useState(bookable ? courier.specialInstruction : "");
   const [notify, setNotify] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ tone: "ok" | "warn" | "err"; text: string } | null>(null);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
 
   const submit = async () => {
-    if (busy) return; // double-click guard (the server also locks the booking)
-    if (bookable && !weight) {
-      setErrors({ weightKg: "Enter the parcel weight in kg" });
-      return;
-    }
-    const question = bookable
-      ? `Confirm order ${orderNumber} and book Century Express${courier.env === "uat" ? " (UAT test environment)" : ""}?`
-      : `Confirm order ${orderNumber}? No courier will be booked: ${courier.blocked}`;
-    if (!confirm(question)) return;
+    if (busy) return; // double-click guard
+    if (!confirm(`Confirm order ${orderNumber}? No courier will be booked yet.`)) return;
     setBusy(true);
-    setErrors({});
-    setResult(null);
+    setError(null);
     try {
-      const r = await api<ConfirmResult>(`/api/admin/orders/${orderId}/confirm`, {
-        method: "POST",
-        body: { notifyCustomer: notify, courier: bookable ? { weightKg: weight, pieces, materialCost: material, isDomestic: true, city, specialInstruction: instr || null } : null },
-      });
-      const b = r.booking;
-      const msg =
-        b.status === "BOOKED"
-          ? b.alreadyBooked
-            ? `Order confirmed. Consignment ${b.consignmentNumber} already exists — no new booking was made.`
-            : `Order confirmed and shipment booked — consignment ${b.consignmentNumber}.`
-          : b.status === "FAILED"
-            ? `Order confirmed, courier booking failed: ${b.message}`
-            : b.status === "UNKNOWN"
-              ? `Order confirmed, courier booking outcome unknown: ${b.message}`
-              : b.status === "IN_PROGRESS"
-                ? `Order confirmed. ${b.message}`
-                : `Order confirmed. Courier not booked: ${b.message}`;
-      const tone = b.status === "BOOKED" ? "ok" : b.status === "FAILED" ? "err" : "warn";
-      setResult({ tone, text: msg });
-      toast(msg, tone === "err" ? "error" : tone === "ok" ? "success" : "info");
+      await api(`/api/admin/orders/${orderId}/confirm`, { method: "POST", body: { notifyCustomer: notify } });
+      toast("Order confirmed. Pack it, mark it Packing Complete, then book Century Express.", "success");
       router.refresh();
     } catch (e) {
-      const err = e as Error & { fields?: Record<string, string> };
-      if (err.fields) setErrors(err.fields);
-      setResult({ tone: "err", text: err.message || "Could not confirm the order" });
+      setError((e as Error).message || "Could not confirm the order");
     } finally {
       setBusy(false);
     }
   };
-
-  const field = (k: string) => errors[k] && <p className="mt-1 text-[12px] text-danger">{errors[k]}</p>;
-  const lbl = "mb-1 block text-[12.5px] font-medium";
 
   return (
     <form
@@ -285,57 +229,17 @@ export function ConfirmOrderPanel({
         void submit();
       }}
     >
-      {bookable ? (
-        <>
-          <p className="text-[13px] text-muted">
-            Confirming also books <strong className="text-navy">Century Express</strong>{courier.env === "uat" ? " (UAT test environment)" : ""}. Check the parcel details:
-          </p>
-          <div className="grid gap-3 sm:grid-cols-4">
-            <div>
-              <label className={lbl} htmlFor="cf-weight">Weight (kg) *</label>
-              <input id="cf-weight" className={adminInput} type="number" step="0.01" min="0.01" value={weight} onChange={(e) => setWeight(e.target.value)} />
-              {field("weightKg")}
-            </div>
-            <div>
-              <label className={lbl} htmlFor="cf-pieces">Pieces *</label>
-              <input id="cf-pieces" className={adminInput} type="number" step="1" min="1" value={pieces} onChange={(e) => setPieces(e.target.value)} />
-              {field("pieces")}
-            </div>
-            <div>
-              <label className={lbl} htmlFor="cf-city">City *</label>
-              <input id="cf-city" className={adminInput} value={city} onChange={(e) => setCity(e.target.value)} />
-              {field("city")}
-            </div>
-            <div>
-              <label className={lbl} htmlFor="cf-material">Material cost (AED)</label>
-              <input id="cf-material" className={adminInput} type="number" step="0.01" min="0" value={material} onChange={(e) => setMaterial(e.target.value)} />
-              {field("materialCost")}
-            </div>
-          </div>
-          <div>
-            <label className={lbl} htmlFor="cf-instr">Special instructions</label>
-            <input id="cf-instr" className={adminInput} maxLength={300} value={instr} onChange={(e) => setInstr(e.target.value)} />
-          </div>
-          <p className="text-[12px] text-muted">Material cost is pre-filled with the Cash-on-Delivery amount due (0 when nothing is to be collected). Confirm its exact meaning with Century before live use.</p>
-        </>
-      ) : (
-        <p className="text-[13px] text-muted">No automatic courier booking for this order: {courier.blocked}</p>
-      )}
+      <p className="text-[13px] text-muted">Confirming does not book a courier. Next steps: pack the parcel, set the status to <strong className="text-navy">Packing Complete</strong>, then click <strong className="text-navy">Book Century Express</strong>.</p>
       <div className="flex flex-wrap items-center gap-4">
         <button type="submit" className={adminBtn} disabled={busy}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-          {busy ? (bookable ? "Confirming & booking…" : "Confirming…") : bookable ? "Confirm order & book courier" : "Confirm order"}
+          {busy ? "Confirming…" : "Confirm order"}
         </button>
         <label className="flex items-center gap-2 text-[13px]">
           <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} /> Email the customer
         </label>
       </div>
-      {(errors.fullName || errors.phone || errors.address) && (
-        <ul className="list-disc pl-5 text-[12px] text-danger">{["fullName", "phone", "address"].map((k) => errors[k] && <li key={k}>{errors[k]}</li>)}</ul>
-      )}
-      {result && (
-        <p role="status" className={`rounded-lg border p-2.5 text-[13px] ${result.tone === "ok" ? "border-success/30 bg-[#e5f5ec] text-success" : result.tone === "warn" ? "border-[#f1d9a6] bg-[#fffaf0] text-warning" : "border-danger/30 bg-[#fdeaea] text-danger"}`}>{result.text}</p>
-      )}
+      {error && <p role="alert" className="rounded-lg border border-danger/30 bg-[#fdeaea] p-2.5 text-[13px] text-danger">{error}</p>}
     </form>
   );
 }

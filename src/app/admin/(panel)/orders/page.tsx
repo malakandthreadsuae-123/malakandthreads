@@ -7,7 +7,7 @@ import { prisma } from "@/lib/db";
 import { adminOrderWhere } from "@/lib/services/admin-orders";
 import { formatAED } from "@/lib/money";
 import { formatDateTime } from "@/lib/utils";
-import { EMIRATES, ORDER_STATUSES, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS } from "@/lib/constants";
+import { EMIRATES, ORDER_STATUSES, ADMIN_ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS } from "@/lib/constants";
 import { AdminPagination, adminBtn, adminBtnOutline, adminInput, MobileCard, MobileCards, NoAccess, PageHeader, PillTabs, StatusBadge, Table } from "@/components/admin/ui";
 
 export const metadata = { title: "Orders" };
@@ -58,7 +58,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: SP })
 
       <PillTabs
         label="Filter by status"
-        items={[{ href: tabHref(), label: "All", count: all, active: !sp.status }, ...ORDER_STATUSES.map((s) => ({ href: tabHref(s), label: ORDER_STATUS_LABELS[s], count: count(s), active: sp.status === s }))]}
+        items={[{ href: tabHref(), label: "All", count: all, active: !sp.status }, ...ORDER_STATUSES.map((s) => ({ href: tabHref(s), label: ADMIN_ORDER_STATUS_LABELS[s], count: count(s), active: sp.status === s }))]}
       />
 
       <form className="mb-5 rounded-xl border border-line bg-white p-3 shadow-[0_1px_2px_rgba(5,10,36,0.04)]" role="search">

@@ -9,7 +9,7 @@ export const EMAIL_TYPES: Record<string, { label: string; audience: EmailAudienc
   admin_new_order: { label: "New order alert", audience: "admin-order" },
   order_confirmed: { label: "Status: Confirmed", audience: "customer-status" },
   order_processing: { label: "Status: Being prepared", audience: "customer-status" },
-  order_packed: { label: "Status: Packed", audience: "customer-status" },
+  order_packed: { label: "Status: Packing Complete", audience: "customer-status" },
   order_shipped: { label: "Status: Shipped", audience: "customer-status" },
   order_out_for_delivery: { label: "Status: Out for delivery", audience: "customer-status" },
   order_delivered: { label: "Status: Delivered", audience: "customer-status" },

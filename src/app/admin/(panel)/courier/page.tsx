@@ -4,7 +4,7 @@ import { PERMISSIONS } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { cn, formatDateTime } from "@/lib/utils";
-import { ORDER_STATUS_LABELS, type OrderStatusValue } from "@/lib/constants";
+import { ADMIN_ORDER_STATUS_LABELS, type OrderStatusValue } from "@/lib/constants";
 import { centuryConfig } from "@/lib/courier/century";
 import { CENTURY, CENTURY_COUNTRY, COURIER_ELIGIBLE_STATUSES, courierStats } from "@/lib/services/courier";
 import { AdminPagination, adminBtnOutline, adminInput, Card, MobileCard, MobileCards, NoAccess, PageHeader, PillTabs, StatTile, StatusBadge, Table } from "@/components/admin/ui";
@@ -120,7 +120,7 @@ export default async function CourierPage({ searchParams }: { searchParams: SP }
               </td>
               <td className="whitespace-nowrap px-4 py-3">
                 <Link href={`/admin/orders/${o.id}`} className="font-medium text-navy hover:text-primary">{o.orderNumber}</Link>
-                <span className="block text-[12px] text-muted">{ORDER_STATUS_LABELS[o.status as OrderStatusValue]}</span>
+                <span className="block text-[12px] text-muted">{ADMIN_ORDER_STATUS_LABELS[o.status as OrderStatusValue]}</span>
               </td>
               <td className="px-4 py-3"><span className="block max-w-[160px] truncate whitespace-nowrap">{o.fullName}</span><span className="block text-[12px] text-muted">{o.city}</span></td>
               <td className="px-4 py-3">

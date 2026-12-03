@@ -34,6 +34,7 @@ export const ORDER_STATUSES = [
 ] as const;
 export type OrderStatusValue = (typeof ORDER_STATUSES)[number];
 
+/** Customer-facing status names (order timeline, emails, tracking page, invoice). */
 export const ORDER_STATUS_LABELS: Record<OrderStatusValue, string> = {
   PENDING: "Pending",
   CONFIRMED: "Confirmed",
@@ -325,6 +326,9 @@ const COUNTRY_NAMES: Record<string, string> = {
   ZM: "Zambia",
   ZW: "Zimbabwe",
 };
+
+/** Status names inside the Admin Panel: PACKED is called "Packing Complete" there (customers still see "Packed"). */
+export const ADMIN_ORDER_STATUS_LABELS: Record<OrderStatusValue, string> = { ...ORDER_STATUS_LABELS, PACKED: "Packing Complete" };
 export function countryName(code: string | null | undefined): string {
   if (!code) return "";
   return COUNTRY_NAMES[code.toUpperCase()] ?? code;

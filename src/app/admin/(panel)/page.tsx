@@ -6,7 +6,7 @@ import { PERMISSIONS } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db";
 import { formatAED } from "@/lib/money";
 import { formatDateTime } from "@/lib/utils";
-import { ORDER_STATUSES, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, type OrderStatusValue } from "@/lib/constants";
+import { ORDER_STATUSES, ADMIN_ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, type OrderStatusValue } from "@/lib/constants";
 import { emailConfigured } from "@/lib/email/mailer";
 import { stripeConfigured } from "@/lib/payments/stripe";
 import { getSettings } from "@/lib/settings";
@@ -153,7 +153,7 @@ export default async function Dashboard() {
                   <li key={s}>
                     <Link href={`/admin/orders?status=${s}`} className="group block">
                       <div className="flex items-center justify-between text-[13px]">
-                        <span className="text-navy group-hover:text-primary">{ORDER_STATUS_LABELS[s]}</span>
+                        <span className="text-navy group-hover:text-primary">{ADMIN_ORDER_STATUS_LABELS[s]}</span>
                         <span className="tabular-nums text-muted">{count(s)}</span>
                       </div>
                       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-sand">
@@ -178,7 +178,7 @@ export default async function Dashboard() {
                       <p>
                         <Link href={`/admin/orders/${a.order.id}`} className="font-medium text-navy hover:text-primary">{a.order.orderNumber}</Link>
                         <span className="text-muted"> — </span>
-                        {a.status === "PENDING" ? "New order placed" : `Marked ${ORDER_STATUS_LABELS[a.status as OrderStatusValue]?.toLowerCase() ?? a.status}`}
+                        {a.status === "PENDING" ? "New order placed" : `Marked ${ADMIN_ORDER_STATUS_LABELS[a.status as OrderStatusValue]?.toLowerCase() ?? a.status}`}
                       </p>
                       {a.note && <p className="truncate text-[12px] text-muted">{a.note}</p>}
                       <p className="text-[12px] text-muted">{a.order.fullName} · {formatDateTime(a.createdAt)}</p>

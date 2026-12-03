@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, ShieldAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ORDER_STATUS_LABELS, PAYMENT_STATUS_LABELS, type OrderStatusValue } from "@/lib/constants";
+import { ADMIN_ORDER_STATUS_LABELS, PAYMENT_STATUS_LABELS, type OrderStatusValue } from "@/lib/constants";
 
 /* Admin design system — simple, consistent building blocks shared by every admin page.
    Colours come from the .admin-ui scope (navy text, purple primary, light-grey surfaces). */
@@ -78,7 +78,7 @@ const STATUS_TONE: Record<string, string> = {
 const EXTRA_LABELS: Record<string, string> = { ACTIVE: "Live", INACTIVE: "Hidden", BOOKED: "Booked", REQUESTING: "Booking…", UNCERTAIN: "Outcome unknown" };
 
 export function StatusBadge({ status, label: override }: { status: string; label?: string }) {
-  const label = override ?? ORDER_STATUS_LABELS[status as OrderStatusValue] ?? PAYMENT_STATUS_LABELS[status] ?? EXTRA_LABELS[status] ?? status.charAt(0) + status.slice(1).toLowerCase().replace(/_/g, " ");
+  const label = override ?? ADMIN_ORDER_STATUS_LABELS[status as OrderStatusValue] ?? PAYMENT_STATUS_LABELS[status] ?? EXTRA_LABELS[status] ?? status.charAt(0) + status.slice(1).toLowerCase().replace(/_/g, " ");
   return <span className={cn("inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11.5px] font-medium", STATUS_TONE[status] ?? "bg-sand text-charcoal")}>{label}</span>;
 }
 
