@@ -178,14 +178,14 @@ export async function retryEmail(id: string): Promise<SendResult> {
   // (e.g. with a UAT test consignment number) is never sent again. Loaded lazily to avoid a circular import.
   try {
     const { refreshStoredEmail } = await import("./retry-guard");
-    const fresh = await refreshStoredEmail({ template: row.template, orderId: row.orderId });
+    const fresh = await refreshStoredEmail({ id: row.id, template: row.template, orderId: row.orderId, createdAt: row.createdAt });
     if (fresh === "BLOCKED") throw new Error("blocked");
     if (fresh) {
       msg = { ...msg, ...fresh };
       await prisma.emailLog.update({ where: { id }, data: { subject: fresh.subject.slice(0, 255), html: fresh.html, text: fresh.text } }); // the stored copy no longer holds stale details
     }
   } catch {
-    await prisma.emailLog.update({ where: { id }, data: { status: "FAILED", error: "Not re-sent: this email's delivery details could not be re-checked against the order.", attempts: { increment: 1 } } });
+    await prisma.emailLog.update({ where: { id }, data: { status: "FAILED", error: "Not re-sent: this email's delivery details could not be re-checked against the order, or is no longer current.", attempts: { increment: 1 } } });
     return "FAILED";
   }
   return attempt(id, msg);

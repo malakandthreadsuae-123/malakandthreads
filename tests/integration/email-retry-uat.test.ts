@@ -26,6 +26,7 @@ const goLive = () => {
 async function orderWithShipment(env: "uat" | "live" | null) {
   const p = await makeProduct({ price: 15000, stock: 10 });
   const o = await createOrder({ input: checkoutInput({ email: `retry-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.test` }), items: [{ variantId: p.variants[0].id, quantity: 1 }], userId: null, ip: null });
+  await prisma.order.update({ where: { id: o.id }, data: { status: "SHIPPED" } }); // a shipped email is only re-sent while the order is really shipped
   const num = String(70_000_000 + Math.floor(Math.random() * 9_999_999));
   if (env !== null) await prisma.shipment.create({ data: { orderId: o.id, provider: "CENTURY", providerEnv: env, bookingStatus: "BOOKED", consignmentNumber: num, courier: "Century Express", trackingNumber: num, bookedAt: new Date() } });
   return { o, num };

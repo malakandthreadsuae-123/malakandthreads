@@ -132,6 +132,7 @@ describe("status update emails", () => {
     const o = await codOrder(`buyer-${RUN}-3@example.test`);
     await updateOrderStatus(o.id, { status: "CONFIRMED" }, { id: null });
     await updateOrderStatus(o.id, { status: "PROCESSING" }, { id: null });
+    await updateOrderStatus(o.id, { status: "PACKED", notifyCustomer: false }, { id: null });
     await updateOrderStatus(o.id, { status: "SHIPPED", shipment: { courier: "Century Express", trackingNumber: "75337954", trackingUrl: null } }, { id: null });
     await updateOrderStatus(o.id, { status: "DELIVERED" }, { id: null });
     const mails = sentTo(o.email);
@@ -150,6 +151,7 @@ describe("status update emails", () => {
   it("a shipped email without courier details shows no invented tracking", async () => {
     const o = await codOrder(`buyer-${RUN}-4@example.test`);
     await updateOrderStatus(o.id, { status: "CONFIRMED", notifyCustomer: false }, { id: null });
+    await updateOrderStatus(o.id, { status: "PACKED", notifyCustomer: false }, { id: null });
     await updateOrderStatus(o.id, { status: "SHIPPED" }, { id: null });
     const [m] = sentTo(o.email);
     expect(m.subject).toBe("Your Order Has Been Shipped – Malakand Threads");
@@ -271,7 +273,7 @@ describe("admin dashboard flow (real API routes)", () => {
 
   it("refunded orders notify the customer once", async () => {
     const o = await codOrder(`buyer-${RUN}-14@example.test`);
-    for (const status of ["CONFIRMED", "SHIPPED", "DELIVERED"] as const) await updateOrderStatus(o.id, { status, notifyCustomer: false }, { id: null });
+    for (const status of ["CONFIRMED", "PACKED", "SHIPPED", "DELIVERED"] as const) await updateOrderStatus(o.id, { status, notifyCustomer: false }, { id: null });
     await updateOrderStatus(o.id, { status: "REFUNDED", restock: false }, { id: null });
     const mails = sentTo(o.email);
     expect(mails.map((m) => m.subject)).toEqual(["Your Refund Has Been Processed – Malakand Threads"]);

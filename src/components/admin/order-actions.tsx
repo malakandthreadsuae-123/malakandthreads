@@ -243,3 +243,36 @@ export function ConfirmOrderPanel({ orderId, orderNumber }: { orderId: string; o
     </form>
   );
 }
+
+/** Super Admin recovery: a Shipped order that was never booked or handed to a courier goes back to Packing Complete (no email is sent). */
+export function RevertToPackingButton({ orderId }: { orderId: string }) {
+  const router = useRouter();
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const run = async () => {
+    if (!confirm("Move this order back to Packing Complete? Use this only if no parcel was handed to a courier. The customer is NOT emailed.")) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      await api(`/api/admin/orders/${orderId}/revert-packing`, { method: "POST", body: { confirm: true, reason } });
+      router.refresh();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Could not move the order back");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-2 rounded-md border border-warning/40 bg-warning/5 p-3 text-[13px]">
+      <p className="font-medium">Recovery (Super Admin)</p>
+      <p className="text-muted">This order is marked Shipped but has no courier booking. If it was never handed to a courier, move it back to Packing Complete so it can be booked. The customer is not emailed.</p>
+      <label htmlFor="rv-reason" className="sr-only">Reason</label>
+      <input id="rv-reason" className={adminInput} placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
+      <button type="button" className={adminBtnOutline} disabled={busy || reason.trim().length < 5} onClick={run}>
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null} Move back to Packing Complete
+      </button>
+      {msg && <p role="alert" className="text-danger">{msg}</p>}
+    </div>
+  );
+}

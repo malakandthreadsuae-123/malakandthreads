@@ -1,5 +1,6 @@
 import "server-only";
 import { CENTURY, isTestConsignmentHiddenFromCustomers, storeCenturyEnv } from "@/lib/services/courier";
+import { centuryConfig } from "@/lib/courier/century";
 import { isHomeCountry } from "@/lib/constants";
 import { randomBytes } from "node:crypto";
 import { prisma, type Tx } from "@/lib/db";
@@ -47,6 +48,27 @@ export const TRANSITIONS: Record<OrderStatusValue, OrderStatusValue[]> = {
 
 export function canTransition(from: OrderStatusValue, to: OrderStatusValue) {
   return TRANSITIONS[from].includes(to);
+}
+
+/**
+ * A Century-bound order must be packed (Packing Complete) and booked before it can be shipped, so the
+ * CONFIRMED / PROCESSING → SHIPPED shortcut is closed for it. An order is Century-bound when it already has a
+ * Century shipment, or when Century is configured and the delivery address is inside the UAE.
+ * Shipping another courier by hand stays possible: name that courier (not Century) in the shipment details.
+ */
+export const PACKING_SKIP_FROM: OrderStatusValue[] = ["CONFIRMED", "PROCESSING"];
+export function skipsRequiredPacking(
+  from: OrderStatusValue,
+  to: OrderStatusValue,
+  order: { country: string | null },
+  shipment: { provider: string | null } | null | undefined,
+  manualCourier: string | null | undefined,
+) {
+  if (to !== "SHIPPED" || !PACKING_SKIP_FROM.includes(from)) return false;
+  const bound = shipment?.provider === CENTURY || (centuryConfig().ok && isHomeCountry(order.country));
+  if (!bound) return false;
+  const name = (manualCourier ?? "").trim();
+  return !(shipment?.provider !== CENTURY && name && !/century/i.test(name)); // another courier named by hand is allowed
 }
 
 class StockError extends ApiError {}
@@ -282,6 +304,17 @@ async function releaseCoupon(tx: Prisma.TransactionClient, orderId: string) {
   await tx.coupon.updateMany({ where: { id: usage.couponId, usedCount: { gt: 0 } }, data: { usedCount: { decrement: 1 } } });
 }
 
+/**
+ * Dedupe key for a customer status email. For SHIPPED it carries the order's "recovery generation": the number of times a
+ * Super Admin moved the order back to Packing Complete (counted from the existing audit entries). An order that was never
+ * recovered keeps the original key, so nothing changes for it; after a recovery, the genuine next dispatch gets its own
+ * key (":r1", ":r2" …) and can be notified, while repeated SHIPPED updates within one generation stay deduplicated.
+ */
+async function statusEmailKey(orderId: string, status: OrderStatusValue) {
+  const generation = status === "SHIPPED" ? await prisma.adminAuditLog.count({ where: { action: "order.revert_to_packing_complete", entityId: orderId } }) : 0;
+  return `order:${orderId}:customer:status:${status}${generation ? `:r${generation}` : ""}`;
+}
+
 export type StatusUpdate = {
   status: OrderStatusValue;
   note?: string | null;
@@ -299,6 +332,11 @@ export async function updateOrderStatus(orderId: string, upd: StatusUpdate, acto
       // shipment details update only
     } else if (!canTransition(from, upd.status)) {
       throw new ApiError(409, "INVALID_TRANSITION", `Cannot change status from ${from} to ${upd.status}`);
+    }
+    if (from !== upd.status && PACKING_SKIP_FROM.includes(from) && upd.status === "SHIPPED") {
+      const sh = await tx.shipment.findUnique({ where: { orderId: order.id }, select: { provider: true } });
+      if (skipsRequiredPacking(from, upd.status, order, sh, upd.shipment?.courier))
+        throw new ApiError(409, "PACKING_REQUIRED", "This order must be marked Packing Complete and booked with Century Express before it can be shipped. (To ship with another courier by hand, enter that courier's name and tracking details.)");
     }
     const onlinePending = order.paymentMethod === "STRIPE" && order.paymentStatus !== "PAID";
     if (onlinePending && !["CANCELLED"].includes(upd.status) && from !== upd.status)
@@ -361,7 +399,7 @@ export async function updateOrderStatus(orderId: string, upd: StatusUpdate, acto
   if (upd.notifyCustomer !== false && result.from !== upd.status) {
     const data = await loadOrderEmailData(orderId);
     // One email per order per status — repeating the same change (double click, retry) never sends it twice.
-    if (data) await sendEmail(orderStatusEmail(data, upd.status, upd.note), { orderId, dedupeKey: `order:${orderId}:customer:status:${upd.status}` });
+    if (data) await sendEmail(orderStatusEmail(data, upd.status, upd.note), { orderId, dedupeKey: await statusEmailKey(orderId, upd.status) });
   }
   return result.order;
 }
@@ -445,5 +483,44 @@ export async function setInternationalShippingFee(orderId: string, feeFils: numb
       data: { orderId, userId: actor.id, authorName: actor.name ?? "Staff", note: `International delivery fee set to AED ${(feeFils / 100).toFixed(2)} — new total AED ${(total / 100).toFixed(2)}.` },
     });
     return updated;
+  });
+}
+
+/**
+ * SUPER ADMIN recovery: moves a SHIPPED order that was never booked with a courier back to Packing Complete (PACKED),
+ * so it can be booked normally. Refuses anything that may involve a real courier (a consignment, a booking in
+ * progress or uncertain, or tracking details). One transaction: the order is changed with a conditional update
+ * (so two clicks cannot both succeed), and the audit record, history entry and note are written in the same
+ * transaction — if any of them fails nothing changes. No customer email is sent and stock, payment and coupon
+ * records are not touched.
+ */
+export async function revertShippedToPackingComplete(orderId: string, actor: { id: string; name?: string | null }, reason: string, ip: string | null = null) {
+  return prisma.$transaction(async (tx) => {
+    const order = await tx.order.findUnique({ where: { id: orderId }, include: { shipment: true } });
+    if (!order) throw new ApiError(404, "NOT_FOUND", "Order not found");
+    if (order.status !== "SHIPPED") throw new ApiError(409, "NOT_SHIPPED", "Only a Shipped order can be moved back to Packing Complete.");
+    const s = order.shipment;
+    if (s?.consignmentNumber || s?.bookedAt) throw new ApiError(409, "HAS_BOOKING", "This order has a courier booking, so it cannot be moved back.");
+    if (s?.bookingStatus && s.bookingStatus !== "FAILED")
+      throw new ApiError(409, s.bookingStatus === "BOOKED" ? "HAS_BOOKING" : "BOOKING_UNRESOLVED", "A courier booking is in progress or unresolved for this order. Check it with Century Express first.");
+    if (s?.trackingNumber?.trim() || s?.trackingUrl?.trim())
+      throw new ApiError(409, "HAS_TRACKING", "This order has courier tracking details, which suggests it was handed over. Remove the tracking details first only if no parcel was handed to a courier.");
+
+    const snapshot = {
+      orderNumber: order.orderNumber,
+      from: "SHIPPED",
+      to: "PACKED",
+      reason,
+      paymentMethod: order.paymentMethod,
+      paymentStatus: order.paymentStatus,
+      shipment: s ? { courier: s.courier, shippedAt: s.shippedAt, estimatedDelivery: s.estimatedDelivery, bookingStatus: s.bookingStatus, lastError: s.lastError } : null,
+    };
+    await tx.adminAuditLog.create({ data: { userId: actor.id, action: "order.revert_to_packing_complete", entity: "order", entityId: orderId, details: JSON.parse(JSON.stringify(snapshot)), ip } });
+    const flip = await tx.order.updateMany({ where: { id: orderId, status: "SHIPPED" }, data: { status: "PACKED" } });
+    if (flip.count !== 1) throw new ApiError(409, "CHANGED", "The order changed while this was running. Refresh and check it.");
+    if (s) await tx.shipment.updateMany({ where: { orderId, consignmentNumber: null }, data: { shippedAt: null, courier: null, estimatedDelivery: null } });
+    await tx.orderStatusHistory.create({ data: { orderId, status: "PACKED", note: `Moved back from Shipped by Super Admin: ${reason}`.slice(0, 500), userId: actor.id } });
+    await tx.orderNote.create({ data: { orderId, userId: actor.id, authorName: actor.name ?? "Super Admin", note: `Recovery: moved back from Shipped to Packing Complete because no courier was booked or handed over. Reason: ${reason}` } });
+    return snapshot;
   });
 }

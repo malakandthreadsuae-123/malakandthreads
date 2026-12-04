@@ -11,7 +11,7 @@ import { formatDateTime } from "@/lib/utils";
 import { isHomeCountry, countryName, deliveryCityLine, emirateLabel, ADMIN_ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, type OrderStatusValue } from "@/lib/constants";
 import { whatsappLink } from "@/lib/whatsapp";
 import { adminBtnOutline, Card, NoAccess, PageHeader, StatusBadge } from "@/components/admin/ui";
-import { CodPaymentButtons, ConfirmOrderPanel, IntlShippingFeeForm, OrderNoteForm, OrderStatusForm } from "@/components/admin/order-actions";
+import { CodPaymentButtons, ConfirmOrderPanel, IntlShippingFeeForm, OrderNoteForm, OrderStatusForm, RevertToPackingButton } from "@/components/admin/order-actions";
 import { WhatsAppIcon } from "@/components/ui/icons";
 import { CenturyShipmentPanel, type CenturyPanelShipment } from "@/components/admin/century-shipment";
 import { EmailRetryButton } from "@/components/admin/email-history";
@@ -156,6 +156,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
           <Card title="Order status" description="Change the status here. The customer is emailed when “Notify customer” is ticked.">
             {canWrite && (
               <div className="mb-5 border-b border-line pb-5">
+                {admin.role.key === "super_admin" && status === "SHIPPED" && !o.shipment?.consignmentNumber && !o.shipment?.bookedAt && (!o.shipment?.bookingStatus || o.shipment.bookingStatus === "FAILED") && !o.shipment?.trackingNumber?.trim() && !o.shipment?.trackingUrl?.trim() && <div className="mb-4"><RevertToPackingButton orderId={o.id} /></div>}
                 <OrderStatusForm
                   orderId={o.id}
                   allowed={statusOptions}
