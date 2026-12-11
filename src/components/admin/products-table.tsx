@@ -8,10 +8,11 @@ import { Loader2, Upload } from "lucide-react";
 import { api } from "@/lib/client-api";
 import { formatAED } from "@/lib/money";
 import { adminBtnOutline, StatusBadge } from "./ui";
+import { ProductStock, type StockVariant } from "./stock-adjust";
 
-type Row = { id: string; name: string; sku: string; status: string; price: number; regularPrice: number; isDemo: boolean; isFeatured: boolean; brand: string | null; category: string | null; image: string | null; stock: number };
+type Row = { id: string; name: string; sku: string; status: string; price: number; regularPrice: number; isDemo: boolean; isFeatured: boolean; brand: string | null; category: string | null; image: string | null; stock: number; variants: StockVariant[] };
 
-export function ProductsTable({ rows, canWrite, canDelete }: { rows: Row[]; canWrite: boolean; canDelete: boolean }) {
+export function ProductsTable({ rows, canWrite, canDelete, canStock }: { rows: Row[]; canWrite: boolean; canDelete: boolean; canStock: boolean }) {
   const router = useRouter();
   const [sel, setSel] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -63,7 +64,7 @@ export function ProductsTable({ rows, canWrite, canDelete }: { rows: Row[]; canW
               <th className="px-2 py-3 font-medium">Product</th>
               <th className="px-4 py-3 font-medium">Brand / category</th>
               <th className="px-4 py-3 font-medium">Price</th>
-              <th className="px-4 py-3 font-medium">Stock</th>
+              <th className="px-4 py-3 font-medium">{canStock ? "Quantity in stock" : "Stock"}</th>
               <th className="px-4 py-3 font-medium">Status</th>
             </tr>
           </thead>
@@ -84,7 +85,7 @@ export function ProductsTable({ rows, canWrite, canDelete }: { rows: Row[]; canW
                 </td>
                 <td className="px-4 py-2 text-[12.5px]">{r.brand ?? "—"}<br /><span className="text-muted">{r.category ?? "—"}</span></td>
                 <td className="px-4 py-2 tabular-nums">{formatAED(r.price)}{r.price < r.regularPrice && <span className="block text-[11px] text-muted line-through">{formatAED(r.regularPrice)}</span>}</td>
-                <td className={`px-4 py-2 tabular-nums ${r.stock <= 0 ? "text-danger" : r.stock <= 3 ? "text-warning" : ""}`}>{r.stock}</td>
+                <td className={`px-4 py-2 tabular-nums ${r.stock <= 0 ? "text-danger" : r.stock <= 3 ? "text-warning" : ""}`}>{canStock ? <ProductStock productId={r.id} productName={r.name} variants={r.variants} /> : r.stock}</td>
                 <td className="px-4 py-2"><StatusBadge status={r.status} /></td>
               </tr>
             ))}

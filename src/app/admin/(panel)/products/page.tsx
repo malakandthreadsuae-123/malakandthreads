@@ -25,7 +25,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: SP 
     prisma.product.count({ where }),
     prisma.product.findMany({
       where,
-      include: { brand: { select: { name: true } }, category: { select: { name: true } }, images: { take: 1, orderBy: { sortOrder: "asc" } }, variants: { select: { stock: true } } },
+      include: { brand: { select: { name: true } }, category: { select: { name: true } }, images: { take: 1, orderBy: { sortOrder: "asc" } }, variants: { select: { id: true, sku: true, size: true, color: true, stock: true }, orderBy: { sortOrder: "asc" } } },
       orderBy: { updatedAt: "desc" },
       skip: (page - 1) * PER,
       take: PER,
@@ -69,6 +69,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: SP 
       </form>
       <ProductsTable
         canWrite={canWrite}
+        canStock={admin.permissions.includes(PERMISSIONS.INVENTORY_WRITE)}
         canDelete={admin.permissions.includes(PERMISSIONS.PRODUCTS_DELETE)}
         rows={items.map((p) => ({
           id: p.id,
@@ -83,6 +84,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: SP 
           category: p.category?.name ?? null,
           image: p.images[0]?.url ?? null,
           stock: p.variants.reduce((n, v) => n + v.stock, 0),
+          variants: p.variants.map((v) => ({ id: v.id, label: [v.size, v.color].filter(Boolean).join(" · ") || "Qty", stock: v.stock })),
         }))}
       />
       <AdminPagination basePath="/admin/products" params={sp} page={page} totalPages={Math.ceil(total / PER)} />
