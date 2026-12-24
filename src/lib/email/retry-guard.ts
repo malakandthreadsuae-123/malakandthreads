@@ -23,7 +23,7 @@ export const TRACKING_EMAIL_TEMPLATES: Record<string, OrderStatusValue> = {
  * Returns the refreshed message, null when the template carries no courier details (stored copy is fine),
  * or "BLOCKED" when the courier details cannot be re-checked (the email is then not sent).
  */
-export async function refreshStoredEmail(row: { id?: string; template: string; orderId: string | null; createdAt?: Date }): Promise<{ subject: string; html: string; text: string } | "BLOCKED" | null> {
+export async function refreshStoredEmail(row: { id?: string; template: string; orderId: string | null; createdAt?: Date; dedupeKey?: string | null }): Promise<{ subject: string; html: string; text: string } | "BLOCKED" | null> {
   const status = TRACKING_EMAIL_TEMPLATES[row.template];
   if (!status) return null;
   if (!row.orderId) return "BLOCKED";
@@ -31,7 +31,13 @@ export async function refreshStoredEmail(row: { id?: string; template: string; o
   const data = await loadOrderEmailData(row.orderId);
   if (!data) return "BLOCKED";
   const history = await prisma.orderStatusHistory.findFirst({ where: { orderId: row.orderId, status }, orderBy: { createdAt: "desc" }, select: { note: true } });
-  const msg = orderStatusEmail(data, status, history?.note ?? null);
+  // an email written for a recovery generation (key ends ":r1", ":r2" …) keeps its "sent too early earlier" wording when rebuilt
+  // ...but only if the customer really did receive an earlier shipping notice (otherwise the correction would mislead).
+  const afterRecovery =
+    status === "SHIPPED" &&
+    /:status:SHIPPED:r[0-9]+$/.test(row.dedupeKey ?? "") &&
+    (await prisma.emailLog.count({ where: { orderId: row.orderId, template: row.template, status: "SENT", ...(row.id ? { id: { not: row.id } } : {}), ...(row.createdAt ? { createdAt: { lt: row.createdAt } } : {}) } })) > 0;
+  const msg = orderStatusEmail(data, status, history?.note ?? null, { afterRecovery });
   return { subject: msg.subject, html: msg.html, text: msg.text };
 }
 

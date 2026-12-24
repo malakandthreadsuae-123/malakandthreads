@@ -353,6 +353,16 @@ export const orderStatusUpdateSchema = z.object({
       estimatedDelivery: optStr(120),
     })
     .optional(),
+  /** What the admin's page showed when it was opened (optional; lets the server refuse stale edits instead of overwriting). */
+  expectedStatus: z.enum(ORDER_STATUSES).optional(),
+  shipmentBase: z
+    .object({
+      courier: optStr(100),
+      trackingNumber: optStr(120),
+      trackingUrl: z.string().max(500).optional().nullable(),
+      estimatedDelivery: optStr(120),
+    })
+    .optional(),
 });
 
 export const stockAdjustSchema = z.object({

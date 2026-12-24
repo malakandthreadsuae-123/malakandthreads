@@ -6,6 +6,7 @@ import { Loader2 } from "lucide-react";
 import { api } from "@/lib/client-api";
 import { useToast } from "@/components/providers/toast";
 import { ADMIN_ORDER_STATUS_LABELS, type OrderStatusValue } from "@/lib/constants";
+import { refundMode, refundOnlineFor } from "@/lib/order-ui-rules";
 import { adminBtn, adminBtnOutline, adminInput } from "./ui";
 
 export function OrderStatusForm({
@@ -15,8 +16,10 @@ export function OrderStatusForm({
   paymentStatus,
   canRefund,
   shipment,
+  currentStatus,
 }: {
   orderId: string;
+  currentStatus: OrderStatusValue;
   allowed: OrderStatusValue[];
   paymentMethod: string;
   paymentStatus: string;
@@ -24,6 +27,7 @@ export function OrderStatusForm({
   shipment: { courier: string; trackingNumber: string; trackingUrl: string; estimatedDelivery: string };
 }) {
   const router = useRouter();
+  const mode = refundMode(paymentMethod, paymentStatus);
   const options = allowed.filter((s) => s !== "REFUNDED" || canRefund);
   const [status, setStatus] = useState<OrderStatusValue | "">(options[0] ?? "");
   const [note, setNote] = useState("");
@@ -31,22 +35,32 @@ export function OrderStatusForm({
   const [restock, setRestock] = useState(true);
   const [refundOnline, setRefundOnline] = useState(paymentMethod === "STRIPE");
   const [ship, setShip] = useState(shipment);
+  const [base, setBase] = useState(shipment); // what the form was loaded with: only fields edited from this are saved
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
   const submit = async () => {
     if (!status) return;
     if (status === "CANCELLED" && !confirm("Cancel this order? Reserved stock will be returned to inventory.")) return;
-    if (status === "REFUNDED" && !confirm(refundOnline && paymentMethod === "STRIPE" ? "Issue a FULL refund through Stripe and mark this order refunded?" : "Mark this order as refunded? Make sure you have refunded the customer.")) return;
+    const online = refundOnlineFor(paymentMethod, paymentStatus, refundOnline);
+    if (status === "REFUNDED") {
+      const text =
+        mode === "already-refunded" ? "Stripe has already reported a full refund for this payment. Mark this order Refunded? The card will NOT be refunded again."
+        : mode === "complete-partial" ? "Stripe reports only a PARTIAL refund so far. Refund the REMAINING amount through Stripe, check it with Stripe, and then mark this order refunded?"
+        : online ? "Issue a FULL refund through Stripe and mark this order refunded?"
+        : "Mark this order as refunded? Make sure you have refunded the customer.";
+      if (!confirm(text)) return;
+    }
     setBusy(true);
     setMsg(null);
     try {
-      await api(`/api/admin/orders/${orderId}`, {
+      const saved = await api<{ notificationWarning?: string }>(`/api/admin/orders/${orderId}`, {
         method: "PATCH",
-        body: { status, note: note || null, notifyCustomer: notify, restock, refundOnline, shipment: ship },
+        body: { status, note: note || null, notifyCustomer: notify, restock, refundOnline: refundOnlineFor(paymentMethod, paymentStatus, refundOnline), shipment: ship, shipmentBase: base, expectedStatus: currentStatus },
       });
+      setBase(ship);
       setNote("");
-      setMsg("Updated");
+      setMsg(saved?.notificationWarning ?? "Updated");
       router.refresh();
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Update failed");
@@ -75,6 +89,8 @@ export function OrderStatusForm({
           {status === "REFUNDED" && (
             <>
               <label className="flex items-center gap-2"><input type="checkbox" checked={restock} onChange={(e) => setRestock(e.target.checked)} className="h-4 w-4 accent-charcoal" /> Return items to stock</label>
+              {mode === "already-refunded" && <p className="rounded border border-line bg-ivory p-3 text-[13px]">Stripe has already reported a full refund for this payment. Saving only completes the order — the card is not refunded again.</p>}
+              {mode === "complete-partial" && <p className="rounded border border-line bg-ivory p-3 text-[13px]">Stripe reports only a partial refund so far. Saving refunds the remaining amount through Stripe and marks the order Refunded only after Stripe confirms it.</p>}
               {paymentMethod === "STRIPE" && paymentStatus === "PAID" && (
                 <label className="flex items-center gap-2"><input type="checkbox" checked={refundOnline} onChange={(e) => setRefundOnline(e.target.checked)} className="h-4 w-4 accent-charcoal" /> Refund the card automatically via Stripe</label>
               )}

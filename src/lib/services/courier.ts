@@ -89,6 +89,32 @@ export async function bookingDefaults(orderId: string) {
   return { weightKg, city: o.emirate ? emirateLabel(o.emirate) : o.city, specialInstruction: o.deliveryInstructions ?? "", codDue };
 }
 
+/**
+ * Automatic booking, run when an order is marked Packing Complete. Off unless CENTURY_AUTO_BOOK=true.
+ * It sends one parcel with the order's own details; the amount to collect is the COD total (0 when already paid).
+ * Weight comes from the products, otherwise from CENTURY_DEFAULT_WEIGHT_KG — it is never guessed.
+ * Returns a message for the admin, or null when automatic booking does not apply. It never throws: a courier problem
+ * must not undo the status change, and a failed or uncertain booking is never retried automatically.
+ */
+export async function autoBookCentury(orderId: string, actor: Actor): Promise<string | null> {
+  if (process.env.CENTURY_AUTO_BOOK !== "true") return null;
+  try {
+    const order = await prisma.order.findUnique({ where: { id: orderId }, select: { country: true, shipment: { select: { consignmentNumber: true, bookingStatus: true } } } });
+    if (!order || !isHomeCountry(order.country) || order.shipment?.consignmentNumber) return null;
+    if (order.shipment?.bookingStatus === "UNCERTAIN" || order.shipment?.bookingStatus === "REQUESTING")
+      return "Not sent to Century Express automatically: an earlier request may already have created a consignment. Check the courier panel.";
+    const d = await bookingDefaults(orderId);
+    if (!d) return null;
+    const weightKg = d.weightKg ?? Number(process.env.CENTURY_DEFAULT_WEIGHT_KG);
+    if (!(weightKg > 0)) return "Not sent to Century Express automatically: the parcel weight is unknown. Book it in the courier panel.";
+    const s = await bookCenturyShipment(orderId, { weightKg, pieces: 1, materialCost: d.codDue ?? 0, isDomestic: true, city: d.city, specialInstruction: d.specialInstruction.slice(0, 300) }, actor);
+    return `Sent to Century Express. Consignment number: ${s.consignmentNumber}${s.providerEnv === "uat" ? " (TEST environment — not a real shipment)" : ""}.`;
+  } catch (e) {
+    const detail = e instanceof ApiError ? [e.message, ...Object.values(e.fields ?? {})].join(" ") : errorText(e);
+    return `The order is marked Packing Complete, but it was NOT sent to Century Express: ${detail}`.slice(0, 600);
+  }
+}
+
 function errorText(e: unknown) {
   return (e instanceof Error ? e.message : "Unknown courier error").slice(0, 500);
 }
@@ -338,7 +364,15 @@ export async function confirmOrder(
   const order = await prisma.order.findUnique({ where: { id: orderId }, select: { status: true } });
   if (!order) throw new ApiError(404, "NOT_FOUND", "Order not found");
   if (order.status === "PENDING") {
-    await updateStatus(orderId, { status: "CONFIRMED", notifyCustomer: opts.notifyCustomer }, actor);
+    try {
+      await updateStatus(orderId, { status: "CONFIRMED", notifyCustomer: opts.notifyCustomer }, actor);
+    } catch (e) {
+      // A simultaneous confirm (double click, two tabs) can lose the race for the order: that is fine if the order is confirmed now.
+      const lost = e instanceof ApiError && ["INVALID_TRANSITION", "CONFLICT", "STATUS_CHANGED"].includes(e.code);
+      const now = lost ? await prisma.order.findUnique({ where: { id: orderId }, select: { status: true } }) : null;
+      if (!now || now.status === "PENDING" || now.status === "CANCELLED" || now.status === "REFUNDED") throw e;
+      return { confirmed: true, alreadyConfirmed: true };
+    }
     return { confirmed: true, alreadyConfirmed: false };
   }
   if (["CONFIRMED", "PROCESSING", "PACKED", "SHIPPED", "OUT_FOR_DELIVERY", "DELIVERED"].includes(order.status)) return { confirmed: true, alreadyConfirmed: true };

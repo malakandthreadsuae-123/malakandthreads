@@ -310,8 +310,8 @@ async function releaseCoupon(tx: Prisma.TransactionClient, orderId: string) {
  * recovered keeps the original key, so nothing changes for it; after a recovery, the genuine next dispatch gets its own
  * key (":r1", ":r2" …) and can be notified, while repeated SHIPPED updates within one generation stay deduplicated.
  */
-async function statusEmailKey(orderId: string, status: OrderStatusValue) {
-  const generation = status === "SHIPPED" ? await prisma.adminAuditLog.count({ where: { action: "order.revert_to_packing_complete", entityId: orderId } }) : 0;
+export const recoveryGeneration = (orderId: string) => prisma.adminAuditLog.count({ where: { action: "order.revert_to_packing_complete", entityId: orderId } });
+async function statusEmailKey(orderId: string, status: OrderStatusValue, generation: number) {
   return `order:${orderId}:customer:status:${status}${generation ? `:r${generation}` : ""}`;
 }
 
@@ -321,13 +321,118 @@ export type StatusUpdate = {
   notifyCustomer?: boolean;
   restock?: boolean;
   shipment?: { courier?: string | null; trackingNumber?: string | null; trackingUrl?: string | null; estimatedDelivery?: string | null };
+  /** The status the admin was looking at. If the order has moved on since, the update is refused with 409 instead of being applied to a different state. */
+  expectedStatus?: OrderStatusValue;
+  /** The shipment details the admin's form was loaded with. Only fields the admin actually edited are written, and an edit is refused (409) if someone else changed that field meanwhile. */
+  shipmentBase?: { courier?: string | null; trackingNumber?: string | null; trackingUrl?: string | null; estimatedDelivery?: string | null };
 };
 
+/**
+ * The status checks that need only the order row itself. Used by the admin route BEFORE it does anything irreversible
+ * (such as a Stripe refund), so a stale page or an impossible transition is refused first. The authoritative check is still the
+ * one inside updateOrderStatusDetailed's locked transaction — this early check cannot close the small gap before it.
+ */
+/**
+ * Payment rules for a status change. A refund target needs a payment that is really refundable:
+ *  - PAID: yes.
+ *  - Stripe order whose signed `charge.refunded` webhook already reported a FULL refund (paymentStatus REFUNDED): yes — the money
+ *    is back and only the order status is left to complete (this is the recovery path after a webhook or a crash).
+ *  - Stripe order reported only PARTIALLY_REFUNDED: never treated as a completed refund. Allowed ONLY when a refund that this
+ *    request verified live with Stripe brings the total refunded up to the order total (`verifiedRefund.coversFull`).
+ *  - Anything else (unpaid, pending, cancelled payment …): refused.
+ */
+export type RefundProof = { coversFull: boolean };
+function checkPaymentForStatus(order: { status: string; paymentMethod: string; paymentStatus: string }, upd: { status: OrderStatusValue }, proof?: RefundProof) {
+  const from = order.status;
+  const stripe = order.paymentMethod === "STRIPE";
+  const stripeRefundState = stripe && (order.paymentStatus === "REFUNDED" || order.paymentStatus === "PARTIALLY_REFUNDED");
+  if (stripe && order.paymentStatus !== "PAID" && upd.status !== "CANCELLED" && from !== upd.status && !(upd.status === "REFUNDED" && stripeRefundState))
+    throw new ApiError(409, "PAYMENT_NOT_CONFIRMED", "Online payment has not been confirmed for this order yet");
+  if (upd.status !== "REFUNDED" || order.paymentStatus === "PAID") return;
+  if (stripe && order.paymentStatus === "REFUNDED") return;
+  if (stripe && order.paymentStatus === "PARTIALLY_REFUNDED") {
+    if (proof?.coversFull) return;
+    throw new ApiError(409, "PARTIAL_REFUND_ONLY", "Stripe reports only a PARTIAL refund for this order, so it cannot be marked Refunded yet. Refund the remaining amount first (the app can do this for you with the online refund option), then try again.");
+  }
+  if (!stripe && order.paymentStatus === "PARTIALLY_REFUNDED") return;
+  throw new ApiError(409, "NOT_PAID", "Only paid orders can be refunded. Cancel unpaid orders instead.");
+}
+
+export function preflightStatusUpdate(
+  order: { status: string; paymentMethod: string; paymentStatus: string },
+  upd: { status: OrderStatusValue; expectedStatus?: OrderStatusValue; shipment?: unknown },
+  opts: { verifiedRefund?: RefundProof; refundWillBeVerified?: boolean } = {},
+) {
+  const from = order.status as OrderStatusValue;
+  if (upd.expectedStatus && upd.expectedStatus !== from)
+    throw new ApiError(409, "STATUS_CHANGED", `This order is now "${from}" — it was changed by someone else since you opened it. Refresh the page and check before updating.`);
+  if (!(from === upd.status && upd.shipment) && !canTransition(from, upd.status))
+    throw new ApiError(409, "INVALID_TRANSITION", `Cannot change status from ${from} to ${upd.status}`);
+  // When an online refund is about to be requested, the partial-refund completion is decided after the live check, inside the transaction.
+  checkPaymentForStatus(order, upd, opts.verifiedRefund ?? (opts.refundWillBeVerified ? { coversFull: true } : undefined));
+}
+
+/** Takes the row lock on one order (inside a transaction): later reads in that transaction see the latest committed state. */
+async function lockOrderRow(tx: Prisma.TransactionClient, orderId: string) {
+  await tx.$queryRaw`SELECT \`id\` FROM \`Order\` WHERE \`id\` = ${orderId} FOR UPDATE`;
+}
+
+/** What Stripe reported for a refund request (only the fields we use). */
+export type StripeRefundOutcome = {
+  id: string;
+  status: string | null | undefined;
+  failureReason?: string | null;
+  /** Amount Stripe reports for this refund, in minor units (fils for AED) — the same unit the order totals use. */
+  amount?: number | null;
+  currency?: string | null;
+  paymentIntent?: string | null;
+};
+
+/**
+ * Records the real outcome of a Stripe refund exactly once per refund id and outcome: an audit entry (action
+ * "order.stripe_refund" only when the refund SUCCEEDED, "…_pending" / "…_failed" otherwise — a pending or failed refund is never
+ * counted as a completed one) plus a plain order note. It runs under the order's row lock, so two simultaneous requests that got
+ * the same Stripe refund back (same idempotency key) cannot both write an entry. Existing audit rows are never modified.
+ */
+export async function recordStripeRefundOutcome(orderId: string, actor: { id: string; name?: string | null }, refund: StripeRefundOutcome, ip: string | null = null) {
+  const status = refund.status ?? "unknown";
+  const action = status === "succeeded" ? "order.stripe_refund" : status === "pending" || status === "requires_action" ? "order.stripe_refund_pending" : "order.stripe_refund_failed";
+  return prisma.$transaction(async (tx) => {
+    await lockOrderRow(tx, orderId);
+    const exists = await tx.adminAuditLog.findFirst({ where: { action, entityId: orderId, details: { path: "$.refundId", equals: refund.id } }, select: { id: true } });
+    if (exists) return false;
+    await tx.adminAuditLog.create({
+      data: { userId: actor.id, action, entity: "order", entityId: orderId, ip, details: { refundId: refund.id, stripeStatus: status, amount: refund.amount ?? null, currency: refund.currency ?? null, paymentIntent: refund.paymentIntent ?? null, ...(refund.failureReason ? { failureReason: refund.failureReason } : {}) } },
+    });
+    const text = status === "succeeded" ? "succeeded" : status === "pending" || status === "requires_action" ? "is PENDING (not completed yet)" : `did NOT succeed (${status}${refund.failureReason ? `: ${refund.failureReason}` : ""})`;
+    await tx.orderNote.create({ data: { orderId, userId: actor.id, authorName: actor.name ?? "Admin", note: `Stripe refund ${refund.id} ${text}.`.slice(0, 1000) } });
+    return true;
+  });
+}
+
+export type ShipmentChanges = Partial<Record<"courier" | "trackingNumber" | "trackingUrl" | "estimatedDelivery", { from: string | null; to: string | null }>>;
+const SHIPMENT_FIELDS = ["courier", "trackingNumber", "trackingUrl", "estimatedDelivery"] as const;
+const norm = (v: string | null | undefined) => (v ?? "").trim();
+
 export async function updateOrderStatus(orderId: string, upd: StatusUpdate, actor: { id: string | null; name?: string }) {
+  return (await updateOrderStatusDetailed(orderId, upd, actor)).order;
+}
+
+/**
+ * Same as updateOrderStatus, but also reports what really happened inside the transaction: `from` is the status the order
+ * had when it was changed (not a value read earlier by the caller), and `shipmentChanges` lists only the shipment details
+ * that actually differ (blank and missing count as the same), so callers can audit real changes and nothing else.
+ */
+export async function updateOrderStatusDetailed(orderId: string, upd: StatusUpdate, actor: { id: string | null; name?: string }, opts: { verifiedRefund?: RefundProof } = {}) {
   const result = await prisma.$transaction(async (tx) => {
+    // Serialise all updates of one order: the row lock is taken BEFORE anything is read, so everything below sees the
+    // latest committed state and a second admin's update waits for the first to finish instead of racing it.
+    await tx.$queryRaw`SELECT \`id\` FROM \`Order\` WHERE \`id\` = ${orderId} FOR UPDATE`;
     const order = await tx.order.findUnique({ where: { id: orderId } });
     if (!order) throw new ApiError(404, "NOT_FOUND", "Order not found");
     const from = order.status as OrderStatusValue;
+    if (upd.expectedStatus && upd.expectedStatus !== from)
+      throw new ApiError(409, "STATUS_CHANGED", `This order is now "${from}" — it was changed by someone else since you opened it. Refresh the page and check before updating.`);
     if (from === upd.status && upd.shipment) {
       // shipment details update only
     } else if (!canTransition(from, upd.status)) {
@@ -338,13 +443,28 @@ export async function updateOrderStatus(orderId: string, upd: StatusUpdate, acto
       if (skipsRequiredPacking(from, upd.status, order, sh, upd.shipment?.courier))
         throw new ApiError(409, "PACKING_REQUIRED", "This order must be marked Packing Complete and booked with Century Express before it can be shipped. (To ship with another courier by hand, enter that courier's name and tracking details.)");
     }
-    const onlinePending = order.paymentMethod === "STRIPE" && order.paymentStatus !== "PAID";
-    if (onlinePending && !["CANCELLED"].includes(upd.status) && from !== upd.status)
-      throw new ApiError(409, "PAYMENT_NOT_CONFIRMED", "Online payment has not been confirmed for this order yet");
-    if (upd.status === "REFUNDED" && order.paymentStatus !== "PAID" && order.paymentStatus !== "PARTIALLY_REFUNDED")
-      throw new ApiError(409, "NOT_PAID", "Only paid orders can be refunded. Cancel unpaid orders instead.");
+    checkPaymentForStatus(order, upd, opts.verifiedRefund);
 
-    const data: Prisma.OrderUpdateInput = { status: upd.status };
+    const statusChanged = from !== upd.status;
+    const shipmentChanges: ShipmentChanges = {};
+    const shipmentWrites: Partial<Record<(typeof SHIPMENT_FIELDS)[number], string | null>> = {};
+    if (upd.shipment) {
+      const existing = await tx.shipment.findUnique({ where: { orderId: order.id } });
+      const base = upd.shipmentBase;
+      for (const k of SHIPMENT_FIELDS) {
+        const next = upd.shipment[k];
+        if (next === undefined) continue;
+        const current = norm(existing?.[k]);
+        if (base) {
+          if (norm(next) === norm(base[k])) continue; // the admin did not touch this field: keep whatever is saved now, never overwrite it with a stale copy
+          if (norm(next) !== current && norm(base[k]) !== current)
+            throw new ApiError(409, "SHIPMENT_CHANGED", `The shipment details were changed by someone else (${k}). Refresh the page and re-enter your change.`);
+        }
+        shipmentWrites[k] = next;
+        if (norm(next) !== current) shipmentChanges[k] = { from: existing?.[k] ?? null, to: norm(next) || null };
+      }
+    }
+    const data: Prisma.OrderUpdateManyMutationInput = { status: upd.status };
     if (upd.status === "CANCELLED") {
       data.cancelledAt = new Date();
       await restoreStock(tx, order.id, "CANCELLATION", actor.id);
@@ -357,17 +477,18 @@ export async function updateOrderStatus(orderId: string, upd: StatusUpdate, acto
     if (upd.status === "REFUNDED") {
       data.paymentStatus = "REFUNDED";
       if (upd.restock ?? from !== "DELIVERED") await restoreStock(tx, order.id, "REFUND_RESTOCK", actor.id);
-      await tx.payment.updateMany({ where: { orderId: order.id, status: "PAID" }, data: { status: "REFUNDED", refundedAmount: order.total } });
+      // A webhook may already have marked the payment REFUNDED (nothing to do) or PARTIALLY_REFUNDED (completed now that the full refund is proven).
+      await tx.payment.updateMany({ where: { orderId: order.id, status: { in: ["PAID", "PARTIALLY_REFUNDED"] } }, data: { status: "REFUNDED", refundedAmount: order.total } });
     }
     if (upd.status === "DELIVERED") {
-      data.deliveredAt = new Date();
+      if (statusChanged) data.deliveredAt = new Date();
       if (order.paymentMethod === "COD" && order.paymentStatus !== "PAID") {
         data.paymentStatus = "PAID"; // cash collected by courier on delivery
         await tx.payment.updateMany({ where: { orderId: order.id, provider: "COD" }, data: { status: "PAID", rawStatus: "cash_collected" } });
       }
     }
     if (upd.shipment || upd.status === "SHIPPED" || upd.status === "DELIVERED") {
-      const s = upd.shipment ?? {};
+      const s = shipmentWrites;
       await tx.shipment.upsert({
         where: { orderId: order.id },
         create: {
@@ -384,24 +505,45 @@ export async function updateOrderStatus(orderId: string, upd: StatusUpdate, acto
           ...(s.trackingNumber !== undefined ? { trackingNumber: s.trackingNumber } : {}),
           ...(s.trackingUrl !== undefined ? { trackingUrl: s.trackingUrl } : {}),
           ...(s.estimatedDelivery !== undefined ? { estimatedDelivery: s.estimatedDelivery } : {}),
-          ...(upd.status === "SHIPPED" ? { shippedAt: new Date() } : {}),
-          ...(upd.status === "DELIVERED" ? { deliveredAt: new Date() } : {}),
+          ...(upd.status === "SHIPPED" && statusChanged ? { shippedAt: new Date() } : {}),
+          ...(upd.status === "DELIVERED" && statusChanged ? { deliveredAt: new Date() } : {}),
         },
       });
     }
-    const updated = await tx.order.update({ where: { id: order.id }, data });
+    // Conditional on the status we validated against: if anything changed it in between, nothing is written.
+    const flip = await tx.order.updateMany({ where: { id: order.id, status: from }, data });
+    if (flip.count !== 1) throw new ApiError(409, "CONFLICT", "This order was changed at the same moment by another request. Refresh the page and check its current status.");
+    const updated = await tx.order.findUniqueOrThrow({ where: { id: order.id } });
     if (from !== upd.status || upd.note) {
       await tx.orderStatusHistory.create({ data: { orderId: order.id, status: upd.status, note: upd.note ?? null, userId: actor.id } });
     }
-    return { order: updated, from };
+    return { order: updated, from, shipmentChanges };
+  }).catch((e: unknown) => {
+    // Two admins saving the same order at the same instant: the database rejects the loser. Report it as a normal conflict.
+    if ((e as { code?: string } | null)?.code === "P2034")
+      throw new ApiError(409, "CONFLICT", "This order was changed at the same moment by another request. Refresh the page and check its current status.");
+    throw e;
   });
 
+  // The change is committed at this point. Preparing the customer email must never make the caller believe it failed (or skip
+  // its audit entry), so a problem here is logged and reported as `notificationFailed` instead of being thrown.
+  // (Remaining window: if the process dies between the commit above and the caller's audit insert, that one audit entry is lost.)
+  let notificationFailed = false;
   if (upd.notifyCustomer !== false && result.from !== upd.status) {
-    const data = await loadOrderEmailData(orderId);
-    // One email per order per status — repeating the same change (double click, retry) never sends it twice.
-    if (data) await sendEmail(orderStatusEmail(data, upd.status, upd.note), { orderId, dedupeKey: await statusEmailKey(orderId, upd.status) });
+    try {
+      const data = await loadOrderEmailData(orderId);
+      // One email per order per status — repeating the same change (double click, retry) never sends it twice.
+      // After a Super Admin recovery, the genuine next SHIPPED notice says that the earlier one was premature.
+      const generation = upd.status === "SHIPPED" ? await recoveryGeneration(orderId) : 0;
+      // The correction is only truthful if the customer really received the earlier shipping notice.
+      const correction = generation > 0 && (await prisma.emailLog.count({ where: { orderId, template: "order_shipped", status: "SENT" } })) > 0;
+      if (data) await sendEmail(orderStatusEmail(data, upd.status, upd.note, { afterRecovery: correction }), { orderId, dedupeKey: await statusEmailKey(orderId, upd.status, generation) });
+    } catch (e) {
+      notificationFailed = true;
+      console.error(`[order] status changed but the customer notification could not be prepared order=${orderId} status=${upd.status}`, e instanceof Error ? e.message : e);
+    }
   }
-  return result.order;
+  return { ...result, notificationFailed };
 }
 
 /**

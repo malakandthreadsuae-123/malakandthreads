@@ -6,6 +6,7 @@ import { pageAdmin } from "@/lib/admin-page";
 import { PERMISSIONS } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db";
 import { TRANSITIONS } from "@/lib/services/orders";
+import { statusChoices } from "@/lib/order-ui-rules";
 import { formatAED } from "@/lib/money";
 import { formatDateTime } from "@/lib/utils";
 import { isHomeCountry, countryName, deliveryCityLine, emirateLabel, ADMIN_ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, type OrderStatusValue } from "@/lib/constants";
@@ -40,7 +41,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
   const canWrite = admin.permissions.includes(PERMISSIONS.ORDERS_WRITE);
   const status = o.status as OrderStatusValue;
   const onlinePending = o.paymentMethod === "STRIPE" && o.paymentStatus !== "PAID";
-  const allowed = onlinePending ? TRANSITIONS[status].filter((s) => s === "CANCELLED") : TRANSITIONS[status].filter((s) => s !== "REFUNDED" || o.paymentStatus === "PAID");
+  const allowed = statusChoices(TRANSITIONS[status], o.paymentMethod, o.paymentStatus);
   const waPhone = o.phone.replace(/[^0-9]/g, "");
   const international = !isHomeCountry(o.country);
 
@@ -159,6 +160,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
                 {admin.role.key === "super_admin" && status === "SHIPPED" && !o.shipment?.consignmentNumber && !o.shipment?.bookedAt && (!o.shipment?.bookingStatus || o.shipment.bookingStatus === "FAILED") && !o.shipment?.trackingNumber?.trim() && !o.shipment?.trackingUrl?.trim() && <div className="mb-4"><RevertToPackingButton orderId={o.id} /></div>}
                 <OrderStatusForm
                   orderId={o.id}
+                  currentStatus={status}
                   allowed={statusOptions}
                   paymentMethod={o.paymentMethod}
                   paymentStatus={o.paymentStatus}

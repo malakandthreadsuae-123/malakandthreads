@@ -213,8 +213,20 @@ const STATUS_COPY: Partial<Record<OrderStatusValue, StatusCopy>> = {
 };
 
 /** Customer — sent when the admin changes the order status. */
-export function orderStatusEmail(o: OrderEmailData, status: OrderStatusValue, note?: string | null) {
-  const copy: StatusCopy = STATUS_COPY[status] ?? { template: "order_status", subject: `Order Update: ${statusLabel(status)}`, heading: statusLabel(status), body: () => "" };
+/**
+ * Shown (instead of the usual line) on the shipping notice that follows a Super Admin recovery, and only when the customer
+ * really received the earlier one. It states only what is known: the earlier notice was premature and the order is now
+ * marked as shipped — it does not claim a courier handover.
+ */
+export const PREMATURE_SHIPPING_NOTICE =
+  "Please disregard the earlier shipping notification we sent for this order — it was sent before your order was ready to ship. We apologise for the confusion. Your order is now marked as shipped; any courier and tracking details are shown below.";
+
+export function orderStatusEmail(o: OrderEmailData, status: OrderStatusValue, note?: string | null, opts: { afterRecovery?: boolean } = {}) {
+  const base: StatusCopy = STATUS_COPY[status] ?? { template: "order_status", subject: `Order Update: ${statusLabel(status)}`, heading: statusLabel(status), body: () => "" };
+  const copy: StatusCopy =
+    opts.afterRecovery && status === "SHIPPED"
+      ? { ...base, subject: "Update: Your Order Has Been Shipped", heading: "Your order has been shipped", body: () => esc(PREMATURE_SHIPPING_NOTICE) }
+      : base;
   const s = o.shipment;
   // Real courier data only (a Century Express consignment number is stored as the tracking number).
   const trackRows: [string, string][] = [];

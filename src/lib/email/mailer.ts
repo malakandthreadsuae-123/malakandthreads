@@ -178,7 +178,7 @@ export async function retryEmail(id: string): Promise<SendResult> {
   // (e.g. with a UAT test consignment number) is never sent again. Loaded lazily to avoid a circular import.
   try {
     const { refreshStoredEmail } = await import("./retry-guard");
-    const fresh = await refreshStoredEmail({ id: row.id, template: row.template, orderId: row.orderId, createdAt: row.createdAt });
+    const fresh = await refreshStoredEmail({ id: row.id, template: row.template, orderId: row.orderId, createdAt: row.createdAt, dedupeKey: row.dedupeKey });
     if (fresh === "BLOCKED") throw new Error("blocked");
     if (fresh) {
       msg = { ...msg, ...fresh };
